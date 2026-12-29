@@ -108,7 +108,7 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
   async function whoAmI() {
     const me = await (await graph('/me')).json();
     if (!me.id) throw fail('bad_reply');
-    cfg.account = me.mail || me.userPrincipalName || ''; cfg.accountId = me.id; save();
+    cfg.account = me.mail || me.userPrincipalName || ''; cfg.accountId = me.id; cfg.name = me.displayName || cfg.account.split('@')[0]; save();
   }
 
   const enc = (p) => p.split('/').map(encodeURIComponent).join('/');
@@ -160,14 +160,43 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
     return { etag: (await res.json().catch(() => ({}))).eTag || null };
   }
 
+  // ---- The family folder ----
+  // Only the invited Microsoft account gets in: the link itself opens nothing.
+  // Returns an address the invited person can open the folder with, if there is one.
+  async function invite(folder, email) {
+    const res = await graph(at(folder) + '/invite', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ recipients: [{ email }], roles: ['write'], requireSignIn: true, sendInvitation: true, message: 'Headspace: notes shared with the family.' })
+    });
+    const list = (await res.json().catch(() => ({}))).value || [];
+    if (list.some((p) => p && p.error)) throw fail('not_invited');
+    const link = list.map((p) => p && p.link && p.link.webUrl).find(Boolean);
+    if (link) return link;
+    try { return (await (await graph(at(folder))).json()).webUrl || ''; } catch (e) { return ''; }
+  }
+  // Finds the folder an invitation points at: { driveId, id, owner }.
+  async function openInvite(inv) {
+    let res = await graph(at(inv), {}, [400, 403, 404]);
+    if (!res.ok && inv.url) {
+      const share = 'u!' + b64(new TextEncoder().encode(inv.url));
+      res = await graph('/shares/' + share + '/driveItem', { headers: { Prefer: 'redeemSharingLink' } }, [400, 403, 404]);
+    }
+    if (!res.ok) throw fail('no_access', { status: res.status });
+    let j = await res.json();
+    const from = [j.shared && j.shared.owner, j.createdBy].map((x) => x && x.user && x.user.displayName).find(Boolean) || '';
+    j = j.remoteItem || j;
+    if (!j.folder || !j.id || !j.parentReference || !j.parentReference.driveId) throw fail('bad_invite');
+    return Object.assign(toRef(j), { owner: from });
+  }
+
   function signOut() {
     access = null;
     cfg.lastAccountId = cfg.accountId || cfg.lastAccountId || null;
-    Object.assign(cfg, { refreshToken: null, account: '', accountId: null, folder: null, expired: false });
+    Object.assign(cfg, { refreshToken: null, account: '', accountId: null, name: null, folder: null, expired: false });
     save();
   }
 
-  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, signOut };
+  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, invite, openInvite, signOut };
 }
 
 export function errorText(e) {
@@ -177,6 +206,10 @@ export function errorText(e) {
   if (/state_mismatch/.test(t)) return 'The sign-in was interrupted. Try again.';
   if (/bad_file/.test(t)) return 'The Headspace file in OneDrive cannot be read. It has been left alone, and your notes are saved on this device.';
   if (/newer_file/.test(t)) return 'The file in OneDrive is from a newer Headspace. Close and reopen the app to update it.';
+  if (/bad_invite/.test(t)) return 'This is not a complete Headspace invitation. Ask for a new one.';
+  if (/not_ready/.test(t)) return 'The family folder is empty. Ask the person who invited you to open Headspace once, then try again.';
+  if (/no_access/.test(t)) return 'This Microsoft account cannot open the family folder. Check that the invitation was sent to the account you are signed in with, and open the e-mail from OneDrive once.';
+  if (/not_invited/.test(t)) return 'OneDrive could not invite that address. Check it and try again.';
   if (/network/.test(t)) return 'No contact with OneDrive. Your notes are saved on this device.';
   return 'Could not reach OneDrive (' + String((e && (e.code || e.error)) || 'unknown').slice(0, 60) + '). Your notes are saved on this device.';
 }

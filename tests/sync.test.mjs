@@ -59,7 +59,10 @@ test('steps added at the same time are both kept, in the same order everywhere',
 test('files it does not understand are refused', () => {
   for (const f of [null, {}, [], { app: 'headspace', kind: 'personal', schema: 1 }, { app: 'headspace', kind: 'personal', schema: 1, items: [null] }, { app: 'headspace', kind: 'personal', schema: 1, items: [{ id: 'a"', title: 'x' }] }])
     assert.throws(() => S.fromFile(f), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 2, items: [] }), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 3, items: [] }), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 2, items: [] }), /bad_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 2, items: [] }, 'family'), /newer_file/);
+  assert.throws(() => S.fromFile(S.toFile(doc(raw())), 'family'), /bad_file/);
 });
 test('the file round trips without loss and without the device\'s own alarm state', () => {
   const d = doc(raw({ at: T, rang: true, order: 0, collapsed: true, log: [{ ts: 1, text: 'n', note: true }] }));
@@ -92,4 +95,28 @@ test('devices that edit at random always end up alike', () => {
     assert.equal(text(S.merge(one, one, now)), text(one));
     for (const d of dev) assert.equal(text(S.merge(d, one, now)), text(one));
   }
+});
+
+const REF = { ts: T, driveId: 'd', id: 'f' };
+test('the family file says nothing about how a person sees a note', () => {
+  const it = edit(raw(), T + 5, (i) => { i.hidden = true; i.collapsed = true; i.order = 3; i.title = 'New'; });
+  it.shared = true; it.by = { id: 'x', name: 'Me' };
+  const f = S.toFile(doc(it), 'family'), t = JSON.stringify(f);
+  assert.ok(!/hidden|collapsed|order|shared/.test(t), t); assert.deepEqual(f.items[0].by, { id: 'x', name: 'Me' });
+  assert.equal(JSON.stringify(S.toFile(S.merge(S.fromFile(f, 'family'), S.fromFile(f, 'family'), T + 6), 'family')), t);
+});
+test('without a family folder the personal file is the same as in v1.3', () => {
+  const f = S.toFile({ ...doc(raw()), views: { a: { hidden: true, m: {} } }, family: null });
+  assert.equal(f.schema, 1); assert.deepEqual(Object.keys(f), ['app', 'kind', 'schema', 'items', 'deleted']);
+});
+test('views and the family folder are merged, the newest wins per field', () => {
+  const a = { ...doc(), family: REF, views: { q: { hidden: true, order: 1, m: { hidden: T + 5, order: T + 1 } } } };
+  const b = { ...doc(), family: { ts: T + 1, none: true }, views: { q: { order: 2, m: { hidden: T + 2, order: T + 3 } } } };
+  const x = S.merge(a, b, T + 9), y = S.merge(b, a, T + 9);
+  assert.deepEqual(x.views.q, { m: { hidden: T + 5, order: T + 3 }, hidden: true, order: 2 }); assert.equal(x.family.none, true);
+  assert.equal(text(x), text(y)); assert.equal(text(S.fromFile(JSON.parse(text(x)))), text(x));
+});
+test('a folder reference with strange characters is refused', () => {
+  for (const id of ['../x', 'a/b', '', 'a b', 5]) assert.equal(S.cleanRef({ ts: 1, driveId: 'd', id }), null);
+  assert.deepEqual(S.cleanRef({ ts: 1, driveId: 'b!aB-_9', id: 'ABC!123' }), { ts: 1, driveId: 'b!aB-_9', id: 'ABC!123' });
 });

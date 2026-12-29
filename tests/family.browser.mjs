@@ -1,0 +1,151 @@
+// The whole app in a simulated iPhone against a simulated OneDrive: two Microsoft accounts, three devices.
+// Run: node tests/family.browser.mjs (needs Playwright with Chromium). Not part of "node --test".
+import { createRequire } from 'node:module';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const require = createRequire(import.meta.url);
+let pw; try { pw = require('playwright'); } catch (e) { pw = require(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright'); }
+const { chromium, devices } = pw;
+const root = new URL('../', import.meta.url);
+const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', png: 'image/png' };
+const server = createServer(async (q, r) => {
+  const p = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html';
+  try { const b = await readFile(new URL(p, root)); r.setHeader('content-type', types[p.split('.').pop()] || 'text/plain'); r.end(b); } catch (e) { r.statusCode = 404; r.end(); }
+}).listen(0);
+const base = 'http://localhost:' + server.address().port + '/';
+
+// ---- OneDrive ----
+const nodes = new Map(); let n = 0, tick = 0;
+const add = (drive, parent, name, folder) => { const x = { id: drive + '!' + ++n, drive, parent, name, folder, etag: 'e' + ++tick, body: '' }; nodes.set(x.id, x); return x; };
+const roots = { DAD: add('DAD', null, 'root', true), KID: add('KID', null, 'root', true), OUT: add('OUT', null, 'root', true) };
+const child = (p, name) => [...nodes.values()].find((x) => x.parent === p.id && x.name === name);
+const invited = new Set(), granted = new Set(); let broken = false;
+const may = (u, x) => { for (let y = x; y; y = nodes.get(y.parent)) if (y.drive === u || granted.has(u + y.id)) return true; return false; };
+const show = (x) => ({ id: x.id, name: x.name, eTag: x.etag, webUrl: 'https://onedrive.live.com/' + x.id, parentReference: { driveId: x.drive }, createdBy: { user: { displayName: x.drive === 'DAD' ? 'Dad' : 'Kid' } }, ...(x.folder && { folder: {} }) });
+function graph(u, method, path, headers, body) {
+  if (path === '/me') return [200, { id: 'id-' + u, displayName: u === 'DAD' ? 'Dad' : u === 'KID' ? 'Kid' : 'Outsider', mail: u.toLowerCase() + '@example.com' }];
+  let m;
+  if ((m = path.match(/^\/shares\/u!([\w-]+)\/driveItem$/))) {
+    const x = nodes.get(Buffer.from(m[1], 'base64url').toString().split('/').pop());
+    if (!x || !invited.has(u.toLowerCase() + '@example.com' + x.id)) return [403, {}];
+    assert.equal(headers.prefer, 'redeemSharingLink'); granted.add(u + x.id); return [200, show(x)];
+  }
+  let at, rest;
+  if ((m = path.match(/^\/me\/drive\/root(?::\/([^:]*):?)?(\/.*)?$/))) { at = roots[u]; for (const p of (m[1] || '').split('/').filter(Boolean)) at = at && child(at, p); rest = m[2]; if (!at) return [404, {}]; }
+  else if ((m = path.match(/^\/drives\/([^/]+)\/items\/([^/:]+)(?::\/([^:]+):)?(\/.*)?$/))) {
+    const f = nodes.get(m[2]); if (!f) return [404, {}]; if (!may(u, f)) return [403, {}];
+    if (broken && f.name === 'Headspace') return [503, {}];
+    rest = m[4]; at = m[3] ? child(f, m[3]) : f;
+    if (m[3] && method === 'PUT') {
+      if (at ? headers['if-match'] !== at.etag : headers['if-none-match'] !== '*') return [412, {}];
+      at = at || add(f.drive, f.id, m[3], false); at.body = body; at.etag = 'e' + ++tick; return [200, show(at)];
+    }
+    if (!at) return [404, {}];
+  } else throw new Error('unknown call ' + method + ' ' + path);
+  if (rest === '/children' && method === 'POST') { const b = JSON.parse(body); if (child(at, b.name)) return [409, {}]; return [201, show(add(u, at.id, b.name, true))]; }
+  if (rest === '/invite') { const b = JSON.parse(body); assert.equal(b.requireSignIn, true); for (const r of b.recipients) invited.add(r.email + at.id); return [200, { value: [{ id: 'p' }] }]; }
+  if (rest === '/content') return [200, at.body];
+  return [200, show(at)];
+}
+const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type, if-match, if-none-match, prefer', 'access-control-allow-methods': '*' };
+
+const browser = await chromium.launch(); const errors = [];
+async function device(user) {
+  const c = await browser.newContext({ ...devices['iPhone 13'], serviceWorkers: 'block' });
+  await c.route('https://login.microsoftonline.com/**', (r) => r.fulfill({ status: 200, headers: cors, json: { access_token: user, refresh_token: user, expires_in: 3600 } }));
+  await c.route('https://graph.microsoft.com/**', (r) => {
+    const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
+    const [status, b] = graph(user, q.method(), decodeURIComponent(q.url().slice('https://graph.microsoft.com/v1.0'.length)), q.headers(), q.postData());
+    return r.fulfill({ status, headers: cors, contentType: 'application/json', body: typeof b === 'string' ? b : JSON.stringify(b) });
+  });
+  await c.addInitScript((u) => { if (!localStorage.getItem('headspace.onedrive.v1')) localStorage.setItem('headspace.onedrive.v1', JSON.stringify({ refreshToken: u })); }, user);
+  c.setDefaultTimeout(6000); const p = await c.newPage(); p.on('pageerror', (e) => errors.push(user + ': ' + e.message));
+  p.dialogs = []; p.on('dialog', (d) => { p.dialogs.push(d.message()); d.accept(); });
+  await p.goto(base); await settle(p); return p;
+}
+async function settle(p) {
+  await p.waitForFunction(() => od !== null);
+  for (let i = 0; i < 6; i++) {
+    await p.evaluate(async () => { document.activeElement && document.activeElement.blur(); while (syncing) await new Promise((r) => setTimeout(r, 20)); clearTimeout(syncTimer); await sync(); });
+    if (await p.evaluate(() => P.rev === rev && (!famOn() || !!famMsg || F.rev === rev))) return;
+  }
+  throw new Error('does not settle: ' + await p.textContent('#status'));
+}
+const note = (p, title, lines) => p.evaluate(([t, l]) => { const it = make(t, l, false); save(it); return it.id; }, [title, lines || '']);
+const titles = (p) => p.$$eval('#list>.card[data-id]', (c) => c.map((x) => x.querySelector('.head b').textContent).sort());
+const card = (p, title) => p.locator('#list>.card[data-id]', { has: p.locator('.head b', { hasText: title }) });
+const file = (drive, name) => { const x = [...nodes.values()].find((y) => y.drive === drive && y.name === name); return x ? x.body : ''; };
+const inEdit = async (p, title, button) => { await card(p, title).locator('button.edit').click(); await p.locator('.editing button', { hasText: button }).click(); };
+const ok = (t) => console.log('ok  ' + t);
+
+try {
+  const [phone, pad, kid] = await Promise.all([device('DAD'), device('DAD'), device('KID')]);
+  await note(phone, 'Secret'); await note(phone, 'Dinner', 'Buy fish\nBoil potatoes'); await note(kid, 'Diary');
+  await settle(phone); await settle(pad); await settle(kid);
+  assert.deepEqual(await titles(pad), ['Dinner', 'Secret']); assert.deepEqual(await titles(kid), ['Diary']);
+  assert.equal(JSON.parse(file('DAD', 'headspace-personal.json')).schema, 1);
+  ok('private notes sync as before, in the same file format, without a family folder');
+
+  await phone.click('#gear'); await phone.click('#famStart'); await phone.waitForFunction(() => famOn()); await settle(phone);
+  await phone.fill('#famEmail', 'kid@example.com'); await phone.click('#famInvite'); await phone.waitForFunction(() => document.getElementById('famLink').value);
+  const link = await phone.inputValue('#famLink'); assert.ok(link.startsWith(base + '#join='));
+  if (process.env.SHOTS) await phone.locator('#family').screenshot({ path: process.env.SHOTS + '/owner.png' });
+  await phone.click('#settingsDone'); ok('start the folder and invite');
+
+  const out = await device('OUT');
+  await out.click('#gear'); await out.fill('#famPaste', link); await out.click('#famJoin');
+  await out.waitForFunction(() => /cannot open/.test(document.getElementById('famMsg').textContent)); assert.equal(await out.evaluate(() => famOn()), false);
+  await out.fill('#famPaste', 'rubbish'); await out.click('#famJoin'); await out.waitForFunction(() => /not a complete/.test(document.getElementById('famMsg').textContent));
+  ok('someone who was not invited does not get in with the link');
+
+  await kid.goto(link); await kid.reload(); await settle(kid);
+  assert.equal(await kid.inputValue('#famPaste'), link); assert.equal(await kid.evaluate(() => famOn()), false);
+  if (process.env.SHOTS) await kid.locator('#family').screenshot({ path: process.env.SHOTS + '/join.png' });
+  await kid.click('#famJoin'); await kid.waitForFunction(() => famOn()); await settle(kid);
+  assert.ok(kid.dialogs.some((d) => d.includes('family folder of Dad'))); await kid.click('#settingsDone');
+  assert.deepEqual(await titles(kid), ['Diary']); ok('join with the link; nothing is shared by itself');
+
+  await pad.evaluate(() => { window.realSync = sync; }); // the pad stays offline while the phone shares
+  await pad.context().setOffline(true);
+  await pad.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dinner'); it.steps[1].done = true; save(it); });
+  await phone.waitForTimeout(20);
+  await inEdit(phone, 'Dinner', 'Share with the family'); await settle(phone); await settle(kid);
+  assert.deepEqual(await titles(kid), ['Diary', 'Dinner']); assert.match(await card(kid, 'Dinner').innerText(), /Shared by Dad/);
+  assert.ok(!file('DAD', 'headspace-family.json').includes('Secret')); assert.ok(!file('DAD', 'headspace-personal.json').includes('potatoes'));
+  if (process.env.SHOTS) await kid.screenshot({ path: process.env.SHOTS + '/shared.png' });
+  ok('one note is shared, the others stay private');
+
+  await kid.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dinner'); it.steps[0].done = true; it.collapsed = true; save(it); }); await settle(kid);
+  await pad.context().setOffline(false); await settle(pad); await settle(pad); await settle(kid); await settle(phone);
+  for (const p of [phone, pad, kid]) assert.deepEqual(await p.evaluate(() => Object.values(items).filter((i) => i.title === 'Dinner').map((i) => [i.shared, i.steps.map((s) => s.done), !!i.collapsed])), [[true, [true, true], p === kid]]);
+  assert.ok(!file('DAD', 'headspace-family.json').includes('collapsed')); ok('steps ticked by different people at the same time; collapsed is per person');
+
+  await kid.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dinner'); it.hidden = true; save(it); }); await settle(kid);
+  const kid2 = await device('KID'); await settle(kid2);
+  assert.deepEqual(await titles(kid2), ['Diary']); assert.equal(await kid2.evaluate(() => Object.values(items).find((i) => i.title === 'Dinner').hidden), true);
+  await kid2.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dinner'); delete it.hidden; save(it); }); await settle(kid2); await settle(kid);
+  assert.deepEqual(await titles(kid), ['Diary', 'Dinner']); ok('a new device joins by itself and gets the same view');
+
+  await phone.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dinner'); it.steps[0].done = false; it.at = Date.now() + 2500; it.rang = false; save(it); }); await settle(phone); await settle(kid);
+  await Promise.all([phone, kid].map((p) => p.waitForSelector('#alert', { state: 'visible', timeout: 8000 }))); await phone.click('#ok'); await kid.click('#ok'); ok('an alarm on a shared note rings for both');
+
+  await card(kid, 'Dinner').locator('button.fold').click(); await settle(kid);
+  await card(kid, 'Dinner').locator('button.edit').click(); assert.equal(await kid.locator('.editing button', { hasText: 'Make private' }).count(), 0); await kid.locator('.editing button', { hasText: 'Cancel' }).click();
+  broken = true; await note(kid, 'Private while broken'); await settle(kid);
+  assert.match(await kid.textContent('#famText'), /not updated/); assert.ok(file('KID', 'headspace-personal.json').includes('Private while broken'));
+  await inEdit(phone, 'Secret', 'Share with the family'); await settle(phone); assert.ok(file('DAD', 'headspace-personal.json').includes('Secret'), 'must stay in the personal file until it is safe');
+  broken = false; await settle(phone); await settle(phone); await settle(kid);
+  assert.ok(!file('DAD', 'headspace-personal.json').includes('Secret')); assert.ok((await titles(kid)).includes('Secret')); ok('trouble with the family folder never loses or blocks a note');
+
+  await inEdit(phone, 'Secret', 'Make private'); await phone.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Secret'); it.note = 'very private'; save(it); });
+  await kid.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Secret'); it.title = 'Secret, edited late'; it.m.title = Date.now() + 5000; save(it); });
+  await settle(phone); await settle(kid); await settle(phone); await settle(pad);
+  assert.ok(!file('DAD', 'headspace-family.json').includes('very private')); assert.ok((await titles(pad)).includes('Secret')); assert.ok(!(await kid.evaluate(() => JSON.stringify(items))).includes('very private')); ok('make private: what is written afterwards never reaches the family');
+
+  await phone.reload(); await settle(phone); assert.ok((await titles(phone)).includes('Dinner'));
+  await kid.click('#gear'); await kid.click('#famLeave'); await kid.waitForFunction(() => !famOn()); await settle(kid); await settle(kid2); await settle(kid2); await settle(phone);
+  for (const p of [kid, kid2]) assert.deepEqual(await titles(p), ['Diary', 'Private while broken']);
+  assert.ok((await titles(phone)).includes('Dinner')); assert.ok(file('DAD', 'headspace-family.json').includes('Dinner')); ok('leave: shared notes go from all of that person\'s devices, and stay for the others');
+  assert.deepEqual(errors, []); console.log('all passed');
+} finally { await browser.close(); server.close(); }
