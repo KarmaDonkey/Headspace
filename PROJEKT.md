@@ -15,7 +15,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   Icon: a head with a check mark, chosen by the user. Do not change it unless asked.
 - **v1.1 (export and import), published 2026-12-29.** "Backup" at
   the bottom of the page. The artifact has a "Copy all notes" button since 2026-12-29.
-- **v1.2 (OneDrive for each person) is built on a branch, not published to `main` yet.** Tested
+- **v1.2 (OneDrive for each person), published 2026-12-29.** Tested
   against a simulated OneDrive only; the real sign-in can only be tested on the live address.
   The redirect address is added in Azure (user, 2026-12-29).
 - **Ask before building each step, and before every publish to `main`.**
