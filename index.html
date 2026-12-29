@@ -103,6 +103,8 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #under h2{font-size:20px;margin:0 0 12px}.hid{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid var(--line);min-height:48px;overflow-wrap:anywhere}
 #under button{border:0;background:none;color:var(--acc);font-weight:700;min-height:44px;padding:0;flex:none}
 #home{display:inline-block;color:var(--acc);font-size:14px;font-weight:600;line-height:32px;text-decoration:none}
+#backup>summary{color:var(--acc);width:fit-content;padding-right:24px}
+#backup .acts{display:flex;gap:8px;flex-wrap:wrap}#backup .acts button{padding:0 14px 0 0}
 #version{line-height:32px;margin-top:32px;text-align:center}
 </style></head><body><main>
 <header>
@@ -121,6 +123,15 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 <div id="sorter" role="group" aria-label="Order"><button data-sort="date" aria-label="Sort by date"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="up" d="M8 20V4M4 8l4-4 4 4"/><path class="down" d="M16 4v16M12 16l4 4 4-4"/></svg></button><button data-sort="manual">Manual</button></div>
 <div id="list"></div>
 <button id="demo" class="card" style="width:100%;display:none">Add two examples</button>
+<details class="card" id="backup"><summary><b>Backup</b></summary>
+ <div class="dim">Export everything, also archived and hidden items. The copy is not encrypted, so keep it somewhere private.</div>
+ <div class="acts"><button id="exportFile">Export to file</button><button id="exportText">Copy as text</button></div>
+ <div class="dim">Import adds what is missing. Items you already have are left as they are.</div>
+ <div class="acts"><button id="importFile">Import from file</button></div>
+ <textarea id="importText" aria-label="Paste a copy here" placeholder="Or paste a copy here" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+ <div class="acts"><button id="importPasted">Import pasted text</button></div>
+ <input type="file" id="importPick" accept=".json,.txt,application/json,text/plain" hidden><div id="backupMsg" class="dim" role="status"></div>
+</details>
 <div id="version" class="dim"></div>
 </div>
 </main>
@@ -129,7 +140,7 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 <div id="alert"><div id="alertText"></div><button id="ok">OK</button></div>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.0';
+const APP_VERSION='1.1';
 const $=id=>document.getElementById(id);
 $('version').textContent='Headspace v'+APP_VERSION;
 // All family apps share one address, so every key starts with the app's name.
@@ -339,6 +350,38 @@ document.addEventListener('focusin',e=>{const f=e.target;if(!f.matches('input:no
 document.addEventListener('focusout',()=>{if(frost)frost.remove()});
 $('carpet').onclick=()=>{const n=Date.now();if(n-lastTap<450){lastTap=0;under()}else lastTap=n};
 $('carpet').onkeydown=e=>{if(e.key==='Enter')under()};
+// ---- export and import ----
+const exportText=()=>JSON.stringify({app:'headspace',schema:1,exported:new Date().toISOString(),items:Object.values(items)});
+const say=t=>$('backupMsg').textContent=t;
+$('exportText').onclick=async()=>{const text=exportText(),n=Object.keys(items).length;
+ try{await navigator.clipboard.writeText(text);say('Copied '+n+' item'+(n===1?'':'s')+'.')}
+ catch(e){$('importText').value=text;$('importText').select();say('Could not copy by itself. The text is in the box: select all and copy.')}};
+$('exportFile').onclick=async()=>{const name='headspace-'+day(new Date())+'.json',file=new File([exportText()],name,{type:'application/json'});
+ // A home screen app on iPhone cannot download, but it can share a file.
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});say('Exported.')}catch(e){say(e.name==='AbortError'?'Export cancelled.':'Could not export. Use Copy as text.')}return}
+ const a=el('a'),url=URL.createObjectURL(file);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);say('Exported to '+name+'.')};
+// Builds a clean item from a copy, so that a damaged file cannot break the app.
+function cleanItem(p){if(!p||typeof p!=='object'||Array.isArray(p))return null;
+ const str=v=>typeof v==='string'?v:'',num=v=>Number.isFinite(v)&&Math.abs(v)<8.64e15?v:0,list=v=>(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==='object'),now=Date.now();
+ const title=str(p.title).trim();if(!title)return null;
+ const it={id:/^[a-z0-9]{1,40}$/i.test(str(p.id))&&!(p.id in {})?p.id:uid(),created:num(p.created)||now,title,note:str(p.note),
+  steps:list(p.steps).filter(s=>str(s.t)).map(s=>({t:s.t,done:s.done===true,min:Math.max(0,num(s.min)),end:num(s.end),rang:s.rang===true||num(s.end)>0&&s.end<=now})),
+  at:num(p.at),rang:p.rang===true||num(p.at)>0&&p.at<=now};// what has already passed does not ring again
+ const entries=list(p.log).map(e=>{const o={ts:num(e.ts),text:str(e.text)};if(e.note===true)o.note=true;return o});if(entries.length)it.log=entries;
+ if(num(p.archived)>0)it.archived=p.archived;if(p.hidden===true)it.hidden=true;if(p.collapsed===true)it.collapsed=true;if(Number.isFinite(p.order))it.order=p.order;
+ return it}
+function importCopy(text){let data;try{data=JSON.parse(String(text).replace(/^\uFEFF/,'').trim())}catch(e){say('This is not a complete Headspace copy. Nothing was changed.');return false}
+ if(!data||data.app!=='headspace'||!Array.isArray(data.items)){say('This is not a Headspace copy. Nothing was changed.');return false}
+ if(data.schema>1){say('This copy is from a newer version of Headspace. Update the app first. Nothing was changed.');return false}
+ const next={...items},added=[];let had=0,bad=0;
+ for(const p of data.items){const it=cleanItem(p);if(!it){bad++;continue}if(Object.hasOwn(next,it.id)){had++;continue}next[it.id]=it;added.push(it)}
+ if(added.length){try{localStorage.setItem(KEYS.data,JSON.stringify(next))}catch(e){say('There is not enough space to save the copy. Nothing was changed.');return false}
+  items=next;write(()=>Promise.all(added.map(it=>col.doc(it.id).set(it))))}
+ const live=added.filter(i=>!i.archived&&!i.hidden).length,arch=added.filter(i=>i.archived).length,hid=added.length-live-arch;
+ say('Added '+added.length+(arch||hid?' ('+[live+' in the list',arch&&arch+' archived',hid&&hid+' in Backspace'].filter(Boolean).join(', ')+')':'')+'.'+(had?' '+had+' already here, left as '+(had===1?'it is.':'they are.'):'')+(bad?' '+bad+' could not be read.':''));return true}
+$('importPasted').onclick=()=>{const t=$('importText').value;if(!t.trim()){say('Paste a copy first.');return}if(importCopy(t))$('importText').value=''};
+$('importFile').onclick=()=>$('importPick').click();
+$('importPick').onchange=async()=>{const f=$('importPick').files[0];if(!f)return;try{importCopy(await f.text())}catch(e){say('Could not read the file. Nothing was changed.')}$('importPick').value=''};
 measure();addEventListener('resize',measure);addEventListener('scroll',measure,{passive:true});
 render();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
