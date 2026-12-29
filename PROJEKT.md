@@ -13,7 +13,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.0 (family-app basics), published 2026-12-29:** manifest,
   service worker, version line, "← Familjeappar" link, storage keys with the app's name.
   Icon: a head with a check mark, chosen by the user. Do not change it unless asked.
-- **v1.1 (export and import) is built on a branch, not published to `main` yet.** "Backup" at
+- **v1.1 (export and import), published 2026-12-29.** "Backup" at
   the bottom of the page. The artifact has a "Copy all notes" button since 2026-12-29.
 - **Ask before building each step, and before every publish to `main`.**
 
