@@ -10,9 +10,9 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   `index.html` is the Claude-artifact version, unchanged.
 - On GitHub Pages it opens, but Claude sorting and per-user storage only work inside Claude
   today (see "Depends on Claude today"). Notes are kept in `localStorage` as a backup.
-- **v1.0 (family-app basics) is built on a branch, not published to `main` yet:** manifest,
+- **v1.0 (family-app basics), published 2026-12-29:** manifest,
   service worker, version line, "← Familjeappar" link, storage keys with the app's name.
-  The icon is provisional until the user has chosen one.
+  Icon: a head with a check mark, chosen by the user. Do not change it unless asked.
 - **Ask before building each step, and before every publish to `main`.**
 
 ## Plan (approved step by step)
