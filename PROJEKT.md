@@ -6,16 +6,15 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.3**, published 2026-12-29 after the user's yes. Tested in a simulated iPhone only.
-- **v1.4 (family folder) is built and tested against a simulated OneDrive, not published.** The user
-  has not said yes to publishing.
+- **Live: v1.4** (family folder and new alarms), published 2026-12-29 after the user's yes. Tested in
+  a simulated iPhone against a simulated OneDrive only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
   asked to throw something away, remove all of it or say what is left. If unclear, ask and wait.
 - **To publish:** pull request from the branch, squash merge, then check that the files on
   https://karmadonkey.github.io/Headspace/ match `main` (Pages can take a few minutes). GitHub
   deletes the branch after the merge. Mark the version as published in this file.
-- **First thing to try after publishing v1.4:** that an invitation works between two real personal
+- **First thing to try in v1.4:** that an invitation works between two real personal
   Microsoft accounts. Not confirmed. See "Family folder" for how it is meant to work.
 - **Wish for the version after v1.4 (2026-12-29), not built:** the History of a note is too detailed.
   Show only "Created" and "Last modified".
@@ -43,7 +42,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   user on iPhone and PC, against the real OneDrive.
 - **v1.3 (Settings page), published 2026-12-29.** A cogwheel replaces the theme button. Settings holds appearance, OneDrive, backup and About. The archive stays at
   the bottom of the main page (user's decision).
-- **v1.4 (family folder) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.**
+- **v1.4 (family folder and new alarms), published 2026-12-29.** Not yet confirmed by the user.
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
 
