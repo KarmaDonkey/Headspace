@@ -1,6 +1,12 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Headspace</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Headspace">
+<link rel="icon" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
 <style>
 :root{--bg:#f6f4ef;--card:#fff;--ink:#22211e;--dim:#6f6b63;--line:#e4e0d7;--acc:#2f6b4f;--accink:#fff;--warn:#b3441e}
 @media(prefers-color-scheme:dark){:root{--bg:#161614;--card:#21211e;--ink:#eeece6;--dim:#a29e95;--line:#363530;--acc:#7cc4a0;--accink:#10251b;--warn:#f08a5d}}
@@ -96,8 +102,11 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #under{position:fixed;inset:0;z-index:8;background:var(--bg);color:var(--ink);padding:20px 18px;overflow:auto;text-align:left}
 #under h2{font-size:20px;margin:0 0 12px}.hid{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid var(--line);min-height:48px;overflow-wrap:anywhere}
 #under button{border:0;background:none;color:var(--acc);font-weight:700;min-height:44px;padding:0;flex:none}
+#home{display:inline-block;color:var(--acc);font-size:14px;font-weight:600;line-height:32px;text-decoration:none}
+#version{line-height:32px;margin-top:32px;text-align:center}
 </style></head><body><main>
 <header>
+<a id="home" href="https://karmadonkey.github.io/Familjeappar/">← Familjeappar</a>
 <div style="display:flex;justify-content:space-between;align-items:center"><button id="mode" aria-label="Dark mode" ><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button><h1>Headspace</h1></div>
 <div class="dim">Write it down and get it out of your head. Alarms here only sound while the app is open.</div>
 <div id="status" class="dim"></div>
@@ -112,17 +121,27 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 <div id="sorter" role="group" aria-label="Order"><button data-sort="date" aria-label="Sort by date"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="up" d="M8 20V4M4 8l4-4 4 4"/><path class="down" d="M16 4v16M12 16l4 4 4-4"/></svg></button><button data-sort="manual">Manual</button></div>
 <div id="list"></div>
 <button id="demo" class="card" style="width:100%;display:none">Add two examples</button>
+<div id="version" class="dim"></div>
 </div>
 </main>
 <div id="probe" aria-hidden="true"></div>
 <div id="carpet" tabindex="0" role="button" aria-label="Hidden items, double tap to open"><i></i><span>Hide in Backspace</span></div>
 <div id="alert"><div id="alertText"></div><button id="ok">OK</button></div>
 <script>
+// Raise together with CACHE_NAME in sw.js on every change.
+const APP_VERSION='1.0';
 const $=id=>document.getElementById(id);
+$('version').textContent='Headspace v'+APP_VERSION;
+// All family apps share one address, so every key starts with the app's name.
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1'};
+// Copy what the first version saved under general names. The old keys are left as they are.
+(()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
+ for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
+ localStorage.setItem(KEYS.data,old)}catch(e){}})();
 let items={},col=null,ready=false,audio=null,queue=[],ringer=null;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-function local(){try{return JSON.parse(localStorage.getItem('minnet')||'{}')}catch(e){return{}}}
-function backup(){try{localStorage.setItem('minnet',JSON.stringify(items))}catch(e){}}
+function local(){try{return JSON.parse(localStorage.getItem(KEYS.data)||'{}')}catch(e){return{}}}
+function backup(){try{localStorage.setItem(KEYS.data,JSON.stringify(items))}catch(e){}}
 let chain=Promise.resolve();
 function write(fn){backup();render();if(col)chain=chain.then(fn).catch(()=>{$('status').textContent='Could not save. Check your connection.'})}
 const save=it=>{items[it.id]=it;write(()=>col.doc(it.id).set(it))};
@@ -243,12 +262,12 @@ function gestures(h,c,id){h.onpointerdown=e=>{if(dragging||e.button>0||e.target.
  addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
  h.addEventListener('touchmove',touch,{passive:false});h.addEventListener('touchend',touch,{passive:false})};
  h.oncontextmenu=e=>{if(e.target!==document.activeElement)e.preventDefault()}}
-let dragging=false,order='manual';try{order=localStorage.getItem('order')||'manual'}catch(e){}
+let dragging=false,order='manual';try{order=localStorage.getItem(KEYS.order)||'manual'}catch(e){}
 function compare(a,b){if(order==='new')return b.created-a.created;if(order==='old')return a.created-b.created;
  const x=a.order==null,y=b.order==null;if(x&&y)return (a.at||9e15)-(b.at||9e15)||b.created-a.created;if(x||y)return x?-1:1;return a.order-b.order}
 function keepOrder(){[...$('list').children].filter(c=>c.dataset.id).forEach((c,i)=>{const it=items[c.dataset.id];if(it&&it.order!==i){it.order=i;save(it)}})}
-let dateOrder='new';try{dateOrder=localStorage.getItem('dateOrder')||(order==='old'?'old':'new')}catch(e){}
-function setOrder(v){order=v;if(v!=='manual')dateOrder=v;try{localStorage.setItem('order',v);localStorage.setItem('dateOrder',dateOrder)}catch(e){}
+let dateOrder='new';try{dateOrder=localStorage.getItem(KEYS.dateOrder)||(order==='old'?'old':'new')}catch(e){}
+function setOrder(v){order=v;if(v!=='manual')dateOrder=v;try{localStorage.setItem(KEYS.order,v);localStorage.setItem(KEYS.dateOrder,dateOrder)}catch(e){}
  const [d,m]=document.querySelectorAll('#sorter button');m.setAttribute('aria-pressed',v==='manual');d.setAttribute('aria-pressed',v!=='manual');d.dataset.dir=dateOrder;
  d.setAttribute('aria-label','Sort by date: '+(dateOrder==='new'?'newest first':'oldest first'));render()}
 document.querySelectorAll('#sorter button').forEach(b=>b.onclick=()=>setOrder(b.dataset.sort==='manual'?'manual':order==='manual'?dateOrder:order==='new'?'old':'new'));
@@ -301,12 +320,13 @@ $('demo').onclick=()=>{save(make('Tomato soup','When the timer rings: add the cr
  col=db.collection('data/users/'+id);
  col.onSnapshot(q=>{const n={};q.docs.forEach(d=>n[d.data().id]=JSON.parse(JSON.stringify(d.data())));items=n;ready=true;backup();render()},()=>{$('status').textContent='Could not load saved items.'})})();
 const system=matchMedia('(prefers-color-scheme: dark)');
-function chosen(){try{return localStorage.getItem('theme')}catch(e){return null}}
-function mode(){const c=chosen(),dark=c?c==='dark':system.matches;document.body.classList.toggle('dark',dark);$('mode').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')}
+function chosen(){try{return localStorage.getItem(KEYS.theme)}catch(e){return null}}
+const tint=dark=>document.querySelector('meta[name=theme-color]').content=dark?'#0f0e13':'#ffffff';
+function mode(){const c=chosen(),dark=c?c==='dark':system.matches;document.body.classList.toggle('dark',dark);tint(dark);$('mode').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')}
 $('mode').onclick=()=>{const dark=!document.body.classList.contains('dark');
- try{if(dark===system.matches)localStorage.removeItem('theme');else localStorage.setItem('theme',dark?'dark':'light')}catch(e){}
- document.body.classList.toggle('dark',dark);$('mode').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')};
-system.addEventListener('change',()=>{try{localStorage.removeItem('theme')}catch(e){}mode()});
+ try{if(dark===system.matches)localStorage.removeItem(KEYS.theme);else localStorage.setItem(KEYS.theme,dark?'dark':'light')}catch(e){}
+ document.body.classList.toggle('dark',dark);tint(dark);$('mode').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')};
+system.addEventListener('change',()=>{try{localStorage.removeItem(KEYS.theme)}catch(e){}mode()});
 mode();
 setOrder(order);
 let frost=null;
@@ -321,4 +341,6 @@ $('carpet').onclick=()=>{const n=Date.now();if(n-lastTap<450){lastTap=0;under()}
 $('carpet').onkeydown=e=>{if(e.key==='Enter')under()};
 measure();addEventListener('resize',measure);addEventListener('scroll',measure,{passive:true});
 render();
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
