@@ -8,7 +8,7 @@
   used (Microsoft has retired it).
 */
 const AUTHORITY = 'https://login.microsoftonline.com/consumers';
-// .All is for the shared family folder (v1.3), so that people approve only once.
+// .All is for the shared family folder (v1.4), so that people approve only once.
 const SCOPES = 'Files.ReadWrite.All offline_access User.Read';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
