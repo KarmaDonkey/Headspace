@@ -59,7 +59,7 @@ async function device(user) {
     const [status, b] = graph(user, q.method(), decodeURIComponent(q.url().slice('https://graph.microsoft.com/v1.0'.length)), q.headers(), q.postData());
     return r.fulfill({ status, headers: cors, contentType: 'application/json', body: typeof b === 'string' ? b : JSON.stringify(b) });
   });
-  await c.addInitScript((u) => { if (!localStorage.getItem('headspace.onedrive.v1')) localStorage.setItem('headspace.onedrive.v1', JSON.stringify({ refreshToken: u })); }, user);
+  await c.addInitScript((u) => { if (location.protocol === 'about:') return; if (!localStorage.getItem('headspace.onedrive.v1')) localStorage.setItem('headspace.onedrive.v1', JSON.stringify({ refreshToken: u })); }, user);
   c.setDefaultTimeout(6000); const p = await c.newPage(); p.on('pageerror', (e) => errors.push(user + ': ' + e.message));
   p.dialogs = []; p.on('dialog', (d) => { p.dialogs.push(d.message()); d.accept(); });
   await p.goto(base); await settle(p); return p;
@@ -127,8 +127,38 @@ try {
   await kid2.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dinner'); delete it.hidden; save(it); }); await settle(kid2); await settle(kid);
   assert.deepEqual(await titles(kid), ['Diary', 'Dinner']); ok('a new device joins by itself and gets the same view');
 
-  await phone.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dinner'); it.steps[0].done = false; it.at = Date.now() + 2500; it.rang = false; save(it); }); await settle(phone); await settle(kid);
-  await Promise.all([phone, kid].map((p) => p.waitForSelector('#alert', { state: 'visible', timeout: 8000 }))); await phone.click('#ok'); await kid.click('#ok'); ok('an alarm on a shared note rings for both');
+  // Alarms
+  const alarm = (p, title, ms) => p.evaluate(([t, m]) => { const it = Object.values(items).find((i) => i.title === t); it.steps.forEach((s) => { s.done = false; }); it.at = Date.now() + m; it.rang = false; if (it.shared) it.ring = 'yes'; save(it); }, [title, ms]);
+  const open = (p, yes = true) => p.waitForSelector('#alert', { state: yes ? 'visible' : 'hidden', timeout: 9000 });
+  const isOpen = (p) => p.locator('#alert').isVisible();
+  await alarm(phone, 'Dinner', 3500); await settle(phone); await Promise.all([settle(kid), settle(pad)]);
+  assert.match(await card(kid, 'Dinner').innerText(), /Let the alarm on this note sound for you/); assert.doesNotMatch(await card(phone, 'Dinner').innerText(), /Let the alarm/);
+  if (process.env.SHOTS) await kid.screenshot({ path: process.env.SHOTS + '/ask.png' });
+  await phone.locator('header h1').first().click(); await card(pad, 'Dinner').locator('button.edit').click(); await pad.fill('.editing input', 'Dinner, half written');
+  await Promise.all([open(phone), open(pad)]); assert.equal(await phone.evaluate(() => sounds.length), 9);
+  if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/alarm.png' });
+  await phone.click('#ok'); await open(phone, false); await open(pad, false); assert.equal(await phone.evaluate(() => ringAt), 0);
+  assert.equal(await pad.inputValue('.editing input'), 'Dinner, half written'); await pad.locator('.editing button', { hasText: 'Cancel' }).click();
+  assert.equal(await isOpen(kid), false); ok('OK on one device stops the other, also while something is being edited; without a yes it is silent');
+
+  await alarm(phone, 'Dinner', 60000); await settle(phone); await settle(kid);
+  await card(kid, 'Dinner').locator('.ringrow button', { hasText: 'Yes' }).click(); assert.match(await card(kid, 'Dinner').locator('.ringrow').innerText().catch(() => ''), /sounds for you|^$/); await settle(kid); await settle(kid2);
+  assert.equal(await kid2.evaluate(() => Object.values(items).find((i) => i.title === 'Dinner').ring), 'yes'); assert.ok(!/"(ring|ack)"/.test(file('DAD', 'headspace-family.json')));
+  await alarm(phone, 'Dinner', 2500); await settle(phone); await settle(kid); await Promise.all([open(phone), open(kid)]); assert.equal(await isOpen(kid2), false);
+  await kid.click('#ok'); await open(kid, false); await kid.waitForTimeout(1200); assert.equal(await isOpen(phone), true); await phone.click('#ok'); await settle(pad); await settle(kid2);
+  ok('after a yes it sounds; one person\'s OK does not stop another person\'s alarm');
+
+  await note(phone, 'Oven'); await phone.evaluate(() => { window.rounds = []; const real = play; window.play = (n) => { real(n); rounds.push([n, sounds.length]); }; });
+  await alarm(phone, 'Oven', 900); await open(phone);
+  for (let i = 0; i < 6; i++) { await phone.evaluate(() => { ringAt -= ROUND_MS; }); await phone.waitForTimeout(1100); }
+  assert.deepEqual(await phone.evaluate(() => rounds), [[0, 9], [1, 9], [2, 9], [3, 8]]); assert.equal(await isOpen(phone), true); assert.equal(await phone.evaluate(() => Math.round(ROUND_MS - 3500)), 30000);
+  await phone.click('#ok'); await settle(phone); await settle(pad); await open(pad, false); ok('four rounds of beeps with 30 seconds between, then quiet with the message left');
+
+  await alarm(phone, 'Oven', 1200); await phone.evaluate(() => { const it = make('Laundry', '', false); it.at = Date.now() + 1300; save(it); }); await phone.goto('about:blank'); await phone.waitForTimeout(2000); await phone.goto(base);
+  await open(phone); assert.equal(await phone.evaluate(() => ringAt), 0); const text = await phone.innerText('#alertText'); assert.match(text, /\d\d:\d\d\s+Oven/); assert.match(text, /Laundry/);
+  if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/missed.png' });
+  await phone.reload(); await open(phone); await phone.click('#ok'); await settle(phone); await phone.reload(); await phone.waitForTimeout(5200); assert.equal(await isOpen(phone), false);
+  await pad.reload(); await settle(pad); await pad.waitForTimeout(1500); assert.equal(await isOpen(pad), false); ok('alarms that came while the app was closed: one silent message, until OK on any device');
 
   await card(kid, 'Dinner').locator('button.fold').click(); await settle(kid);
   await card(kid, 'Dinner').locator('button.edit').click(); assert.equal(await kid.locator('.editing button', { hasText: 'Make private' }).count(), 0); await kid.locator('.editing button', { hasText: 'Cancel' }).click();

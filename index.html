@@ -22,7 +22,7 @@ button{border:1px solid var(--line);background:transparent;border-radius:10px;pa
 .done span{text-decoration:line-through;color:var(--dim)}.time{font-variant-numeric:tabular-nums;font-weight:700;white-space:nowrap}
 .call{color:var(--acc);font-weight:700}.row{display:flex;gap:8px;margin-top:8px}.row input{margin:0;min-width:0}summary{cursor:pointer;padding:6px 0}.x{border:0;color:var(--dim)}.note{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px}
 #alert{position:fixed;inset:0;background:var(--warn);color:#fff;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;z-index:9}
-#alert div{font-size:28px;font-weight:700;margin-bottom:24px;overflow-wrap:anywhere}#alert button{background:#fff;color:#222;font-weight:700;min-width:180px}
+#alert div{font-size:28px;font-weight:700;margin-bottom:24px;overflow-wrap:anywhere}#alertText{max-height:65vh;overflow:auto}#alertText span{display:block;margin:8px 0}#alert button{background:#fff;color:#222;font-weight:700;min-width:180px}
 
 :root{color-scheme:light;--bg:#fefefe;--card:#fefefe;--ink:#111;--dim:#77757f;--line:#cfe0f7;--acc:#7b4fd0;--accink:#fff}
 body{line-height:32px;background:var(--bg)}
@@ -178,7 +178,7 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 const APP_VERSION='1.4';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
- ['1.4','29 Dec 2026',['Family folder: share one note at a time with the family. Start it under Settings, Family.','Notes are private until you share them. Alarms on shared notes ring for everyone who has the app open.','Order, collapsed and hidden are still your own, also for shared notes.']],
+ ['1.4','29 Dec 2026',['Family folder: share one note at a time with the family. Start it under Settings, Family.','Notes are private until you share them. You choose for each shared note if its alarm may sound for you.','Alarms sound like a kitchen machine: a few beeps four times with 30 seconds between, then quiet. The message stays until you tap OK, also if the alarm came while the app was closed.','OK on one of your devices also stops the alarm on your others.','Order, collapsed and hidden are still your own, also for shared notes.']],
  ['1.3','29 Dec 2026',['Settings page behind the cogwheel: appearance, OneDrive and backup.','Appearance can follow the phone, or always be light or dark.','This page, with what is new in each version.']],
  ['1.2','29 Dec 2026',['Sign in with Microsoft. Notes are saved in your own OneDrive and synced between your devices.']],
  ['1.1','29 Dec 2026',['Export and import of all notes, as a file or as text.']],
@@ -193,7 +193,7 @@ const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'he
 // The family folder. ref: which one, of: the one the shared notes here came from, deleted: removed shared
 // notes, views: how this person sees shared notes, pending: newly shared, not yet safe in the family file.
 let fam={ref:null,of:'',deleted:{},views:{},pending:{}};
-let items={},deleted={},saved={},full=false,ready=false,audio=null,queue=[],ringer=null,rev=0;
+let items={},deleted={},saved={},full=false,ready=false,audio=null,rev=0;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function local(){try{return JSON.parse(localStorage.getItem(KEYS.data)||'{}')}catch(e){return{}}}
 // saved: every item as it was last saved, to see what a change has touched.
@@ -204,9 +204,9 @@ const remove=id=>{const it=items[id];if(!it)return;const at=Math.max(Date.now(),
  if(it.shared)fam.deleted[id]=at;if(!it.shared||fam.pending[id])deleted[id]=at;delete fam.pending[id];delete items[id];delete saved[id];changed()};
 const famOn=()=>!!fam.ref&&!fam.ref.none;
 const myId=()=>od&&(od.cfg.accountId||od.cfg.lastAccountId)||'';
-function share(id){const it=items[id];if(!it||it.shared||!famOn())return;it.shared=true;it.by={id:myId(),name:od&&od.cfg.name||''};fam.pending[id]=1;log(it,'Shared with the family');save(it)}
+function share(id){const it=items[id];if(!it||it.shared||!famOn())return;it.shared=true;it.by={id:myId(),name:od&&od.cfg.name||''};if(it.at||it.steps.some(s=>s.end))it.ring='yes';fam.pending[id]=1;log(it,'Shared with the family');save(it)}
 // The private copy gets a new id, so nothing written in it can ever end up in the family file by itself.
-function unshare(id){const old=items[id];if(!old||!old.shared)return;const it=HeadspaceSync.copy(old);delete it.shared;delete it.by;it.id=uid();log(it,'Made private');
+function unshare(id){const old=items[id];if(!old||!old.shared)return;const it=HeadspaceSync.copy(old);delete it.shared;delete it.by;delete it.ring;it.id=uid();log(it,'Made private');
  if(drafts[id]){drafts[it.id]=drafts[id];delete drafts[id]}
  const at=Math.max(Date.now(),HeadspaceSync.latest(old)+1);fam.deleted[id]=at;if(fam.pending[id])deleted[id]=at;delete fam.pending[id];delete items[id];delete saved[id];save(it)};
 function minutes(t){const m=t.match(/(\d+(?:[.,]\d+)?)\s*(timmar|timme|tim|hours|hour|hrs|hr|h|minuter|minutes|minute|minut|min)(?![a-zåäö])/i);if(!m)return 0;return parseFloat(m[1].replace(',','.'))*(/^(t|h)/i.test(m[2])?60:1)}
@@ -232,15 +232,16 @@ function render(){const a=document.activeElement;if(dragging||quiet||a&&a.isCont
   fold.onclick=()=>{it.collapsed=!it.collapsed;save(it)};h.append(fold);
   if(it.collapsed){c.classList.add('folded');
    const running=it.steps.filter(q=>q.end&&!q.done).sort((p,q)=>p.end-q.end),next=running.find(q=>q.end>Date.now())||running[0];
-   if(next){const t=el('span','time','⏳ '),v=el('span','',next.end>Date.now()?left(next.end):'Done!');v.dataset.end=next.end;t.append(v);h.insertBefore(t,fold)}c.append(h);box.append(c);continue}
+   if(next){const t=el('span','time','⏳ '),v=el('span','',next.end>Date.now()?left(next.end):'Done!');v.dataset.end=next.end;t.append(v);h.insertBefore(t,fold)}c.append(h);if(!it.ring){const q=ringRow(it);if(q)c.append(q)}box.append(c);continue}
   c.append(h,el('div','dim','Created '+when(it.created)+(it.shared?' · Shared'+(it.by&&it.by.name?' by '+it.by.name:''):'')));
+  const bell=ringRow(it);if(bell)c.append(bell);
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v)));
   for(const n of phones(it)){const r=el('div','step'),a=el('a','call','📞 Call '+n),k=el('button','','Copy');a.href='tel:'+n.replace(/[^+\d]/g,'');r.append(el('span'));r.firstChild.append(a);
    k.onclick=()=>navigator.clipboard.writeText(n).then(()=>k.textContent='Copied',()=>k.textContent=n);r.append(k);c.append(r)}
   it.steps.forEach((s,n)=>{const r=el('div','step'+(s.done?' done':'')),b=el('input');b.type='checkbox';b.checked=s.done;
    b.onchange=()=>{s.done=b.checked;s.end=0;if(it.steps.every(q=>q.done))it.rang=true;log(it,(s.done?'Checked off: ':'Reopened: ')+s.t);save(it)};b.setAttribute('aria-label',s.t);r.append(b,live('span','',s.t,'Step',(v,old)=>setStep(it.id,n,v,old)));
    if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+(s.min>=60?String(+(s.min/60).toFixed(2))+' h':s.min+' min'));
-    if(s.end)t.dataset.end=s.end;t.onclick=e=>{e.preventDefault();s.end=s.end?0:Date.now()+s.min*60000;s.rang=false;save(it)};r.append(t)}
+    if(s.end)t.dataset.end=s.end;t.onclick=e=>{e.preventDefault();s.end=s.end?0:Date.now()+s.min*60000;s.rang=false;if(s.end&&it.shared)it.ring='yes';save(it)};r.append(t)}
    c.append(r)});
   const notes=(it.log||[]).filter(e=>e.note);
   for(const e of notes){const n=el('div','note');n.append(el('div','dim',when(e.ts)),live('div','',e.text,'Note',(v,old)=>setNote(it.id,e.ts,v,old)));c.append(n)}
@@ -287,7 +288,7 @@ function applyEdit(id,d){delete editing[id];const it=items[id];if(!it){render();
  for(const was of (it.log||[]).filter(e=>e.note)){const now=d.notes.find(n=>n.ts===was.ts&&n.was===was.text);
   if(!now||!now.text.trim()){it.log.splice(it.log.indexOf(was),1);log(it,'Note removed')}
   else if(now.text.trim()!==was.text){was.text=now.text.trim();log(it,'Note edited')}}
- if(d.time!==hhmm(it.at)){if(d.time){const x=new Date();const p=d.time.split(':');x.setHours(+p[0],+p[1],0,0);if(x<=new Date())x.setDate(x.getDate()+1);it.at=x.getTime();log(it,'Reminder set to '+d.time)}else{it.at=0;log(it,'Reminder removed')}it.rang=false}
+ if(d.time!==hhmm(it.at)){if(d.time){const x=new Date();const p=d.time.split(':');x.setHours(+p[0],+p[1],0,0);if(x<=new Date())x.setDate(x.getDate()+1);it.at=x.getTime();if(it.shared)it.ring='yes';log(it,'Reminder set to '+d.time)}else{it.at=0;log(it,'Reminder removed')}it.rang=false}
  save(it)}
 let renderTimer=0,quiet=false;
 function live(tag,cls,text,label,commit){const e=el(tag,(cls?cls+' ':'')+'live',text);try{e.contentEditable='plaintext-only'}catch(x){e.contentEditable='true'}
@@ -303,6 +304,13 @@ function setStep(id,n,v,old){const it=items[id],s=it&&it.steps[n];if(!s||s.t!==o
  if(!v){it.steps.splice(n,1);log(it,'Step removed: '+old)}else{const m=minutes(v);if(m!==s.min){s.min=m;s.end=0;s.rang=false}s.t=v;log(it,'Step changed: '+old+' → '+v)}save(it)}
 function setNote(id,ts,v,old){const it=items[id],e=it&&(it.log||[]).find(q=>q.note&&q.ts===ts&&q.text===old);if(!e)return;
  if(!v){it.log.splice(it.log.indexOf(e),1);log(it,'Note removed')}else{e.text=v;log(it,'Note edited')}save(it)}
+// Alarms on a shared note are silent until this person says yes. What has already passed stays quiet.
+function setRing(id,v){const it=items[id];if(!it)return;it.ring=v;if(v==='yes')it.ack=Math.max(it.ack||0,Date.now());save(it)}
+function ringRow(it){if(!it.shared)return null;const now=Date.now(),next=[it.at,...it.steps.filter(s=>!s.done).map(s=>s.end)].filter(t=>t>now);if(!next.length)return null;
+ const r=el('div','step ringrow'),b=(t,v)=>{const x=el('button','',t);x.onclick=()=>setRing(it.id,v);r.append(x)};
+ if(!it.ring){r.append(el('span','','Let the alarm on this note sound for you?'));b('Yes','yes');b('No','no')}
+ else{r.append(el('span','dim',it.ring==='yes'?'🔔 The alarm sounds for you':'🔕 The alarm is silent for you'));b(it.ring==='yes'?'Turn off':'Turn on',it.ring==='yes'?'no':'yes')}
+ return r}
 function setText(id,v){const it=items[id];if(!it)return;it.note=v;log(it,'Text edited');save(it)}
 function archive(id){const it=items[id];if(!it)return;it.archived=Date.now();it.rang=true;it.steps.forEach(s=>s.end=0);log(it,'Archived');save(it)}
 function undoBar(id){const old=$('undobar');if(old)old.remove();const o=el('div'),b=el('button','','Undo');o.id='undobar';o.setAttribute('role','status');
@@ -369,23 +377,41 @@ $('photo').onclick=()=>$('file').click();
 $('file').onchange=()=>{const f=$('file').files[0];if(f)sortIn('',f);$('file').value=''};
 (async()=>{try{if(!window.claude)return;sample=await claude.use('sample');if(!sample)return;$('sort').style.display='';
  const l=await sample.limits();if(l.images){$('file').accept=l.images.mediaTypes.join(',');$('photo').style.display=''}}catch(e){}})();
-function beep(){if(!audio)return;[0,.3,.6].forEach(d=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(audio.destination);o.start(audio.currentTime+d);o.stop(audio.currentTime+d+.18)})}
-function show(){if($('alert').style.display==='flex'||!queue.length)return;$('alertText').textContent=queue.shift();$('alert').style.display='flex';beep();ringer=setInterval(beep,2000);if(navigator.vibrate)navigator.vibrate([400,200,400])}
-$('ok').onclick=()=>{clearInterval(ringer);$('alert').style.display='none';show()};
-setInterval(()=>{const now=Date.now();
- for(const it of Object.values(items)){let hit=false;
-  if(it.at&&!it.rang&&it.at<=now){it.rang=true;hit=true;queue.push(it.hidden?'A hidden item is due':it.title)}
-  for(const s of it.steps)if(!it.archived&&s.end&&!s.rang&&!s.done&&s.end<=now){s.rang=true;hit=true;queue.push(it.hidden?'A hidden timer is up':'Time is up: '+s.t)}
-  if(hit)save(it)}
- document.querySelectorAll('[data-end]').forEach(e=>e.textContent=+e.dataset.end>now?left(+e.dataset.end):'Done!');show()},1000);
+// ---- Alarms ----
+// Like a kitchen machine: three triads, three times over, then two triads and two beeps. Then quiet.
+const PAUSE=30,TRIAD=1.3,BEEP=.3,ROUNDS=[[3,3,3],[3,3,3],[3,3,3],[3,3,2]],ROUND_MS=(2*TRIAD+3*BEEP+PAUSE)*1000;
+let sounds=[],ringAt=0,round=0,lastTick=Date.now(),woke=lastTick,shown=[],boxAt=0;
+function play(n){if(navigator.vibrate)navigator.vibrate([400,200,400]);if(!audio)return;sounds=[];
+ ROUNDS[n].forEach((beeps,t)=>{for(let i=0;i<beeps;i++){const at=audio.currentTime+t*TRIAD+i*BEEP,o=audio.createOscillator(),g=audio.createGain();o.frequency.value=880;g.gain.value=.25;o.connect(g);g.connect(audio.destination);o.start(at);o.stop(at+.18);sounds.push(o)}})}
+function hush(){ringAt=0;for(const o of sounds)try{o.stop()}catch(e){}sounds=[]}
+function dueText(d){const it=items[d.id],t=new Date(d.time),s=d.step&&it.steps.find(q=>q.id===d.step);
+ return (t.toDateString()===new Date().toDateString()?'':t.toLocaleDateString('en-GB',{day:'numeric',month:'short'})+' ')+hm(d.time)+'  '+(it.hidden?(s?'A hidden timer is up':'A hidden item is due'):s?'Time is up: '+s.t:it.title)}
+function tick(){const now=Date.now();
+ // The app was closed, or the phone was locked: what came due meanwhile is shown but makes no sound.
+ // A hidden tab on a computer still runs, but only about once a minute.
+ const asleep=now-lastTick>(document.hidden&&!navigator.maxTouchPoints?90000:5000);if(asleep){hush();woke=now}
+ const all=HeadspaceSync.due(items,now);if(!asleep&&all.some(d=>d.time>lastTick)){hush();ringAt=now;round=0}
+ lastTick=now;
+ // It may have been answered on another device: give OneDrive a moment before an old alarm is shown.
+ const wait=!ringAt&&!shown.length&&cloudAt<woke&&now-woke<4000&&(cloud==='off'||cloud==='syncing'||cloud==='ok');
+ if(all.length&&!wait){const text=all.map(dueText);if(!shown.length)boxAt=now;shown=all;
+  if($('alertText').dataset.now!==text.join('\n')){$('alertText').dataset.now=text.join('\n');$('alertText').replaceChildren(...text.map(t=>el('span','',t)))}
+  $('alert').style.display='flex'}
+ else if(shown.length){shown=[];$('alert').style.display='none';hush()}
+ if(ringAt&&round<ROUNDS.length&&now>=ringAt+round*ROUND_MS)play(round++);
+ document.querySelectorAll('[data-end]').forEach(e=>e.textContent=+e.dataset.end>now?left(+e.dataset.end):'Done!')}
+$('ok').onclick=()=>{hush();const done=shown;shown=[];$('alert').style.display='none';
+ for(const d of done){const it=items[d.id];if(!it)continue;it.ack=Math.max(it.ack||0,d.time);if(d.step){const s=it.steps.find(q=>q.id===d.step);if(s)s.rang=true}else it.rang=true;save(it)}
+ if(busy())answers();else syncSoon(50)};
 addEventListener('pointerdown',()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}});
 $('addList').onclick=add;
 $('demo').onclick=()=>{save(make('Tomato soup','When the timer rings: add the cream and stir\nSimmer for 30 min\nTurn off the stove',false));save(make('Water the plants at 18:00','',false))};
-for(const p of Object.values(local())){const it=HeadspaceSync.clean(p);if(it)items[it.id]=it}
+for(const p of Object.values(local())){const it=HeadspaceSync.clean(p);if(it)items[it.id]=HeadspaceSync.answered(it,Date.now())}
 try{deleted=JSON.parse(localStorage.getItem(KEYS.deleted))||{}}catch(e){}
 try{Object.assign(fam,JSON.parse(localStorage.getItem(KEYS.family)))}catch(e){}
 for(const it of Object.values(items))saved[it.id]=JSON.stringify(it);
 ready=true;
+setInterval(()=>tick(),1000);
 
 // ---- OneDrive: the person's own notes, in their own OneDrive ----
 // Ledger's app registration. A Client ID is public, not a secret.
@@ -433,14 +459,14 @@ function takePersonal(m){const now=Date.now(),moved=JSON.stringify(m.family)!==J
  deleted=m.deleted;fam.views=m.views;const next={};
  for(const it of Object.values(items))if(!it.shared&&!m.items[it.id])justLeft[it.id]=it;
  for(const it of Object.values(items))if(it.shared)next[it.id]=it;
- for(const it of Object.values(m.items)){const cur=next[it.id];if(!cur){next[it.id]=HeadspaceSync.keepRang(it,items[it.id],now);continue}
-  const one=HeadspaceSync.mergeItem(cur,it,now);one.shared=true;if(cur.by)one.by=cur.by;fam.pending[it.id]=1;next[it.id]=HeadspaceSync.keepRang(one,cur,now)}
+ for(const it of Object.values(m.items)){const cur=next[it.id];if(!cur){next[it.id]=HeadspaceSync.keepRang(it,items[it.id]);continue}
+  const one=HeadspaceSync.mergeItem(cur,it,now);one.shared=true;if(cur.by)one.by=cur.by;fam.pending[it.id]=1;next[it.id]=HeadspaceSync.keepRang(one,cur)}
  for(const it of Object.values(next))if(it.shared&&m.views[it.id])HeadspaceSync.look(it,m.views[it.id]);
  commit(next)}
 function takeFamily(m){const now=Date.now(),found=Object.keys(m.items).filter(id=>items[id]&&!items[id].shared);
  if(!found.length&&HeadspaceSync.same(familyDoc(),m,'family')){fam.deleted=m.deleted;backup();return}
  fam.deleted=m.deleted;const next={};for(const it of Object.values(items))if(!it.shared&&!m.items[it.id])next[it.id]=it;
- for(const it of Object.values(m.items)){const cur=items[it.id];HeadspaceSync.look(it,cur?HeadspaceSync.viewOf(cur):fam.views[it.id]);it.shared=true;next[it.id]=HeadspaceSync.keepRang(it,cur,now)}
+ for(const it of Object.values(m.items)){const cur=items[it.id];HeadspaceSync.look(it,cur?HeadspaceSync.viewOf(cur):fam.views[it.id]);it.shared=true;next[it.id]=HeadspaceSync.keepRang(it,cur)}
  for(const id of found)fam.pending[id]=1;
  commit(next)}
 // Brings one file and this device in step. Returns 'done', 'busy' or 'again'.
@@ -482,6 +508,16 @@ async function sync(){if(!signedIn()||syncing)return;
   else{if(e.status===404&&od.cfg.folder){od.cfg.folder=null;od.save()}// the folder is gone: look for it again next time
    setCloud('error',odText(e));again=e.code==='bad_file'||e.code==='newer_file'?0:60000}}
  finally{syncing=false;if(again)syncSoon(again)}}
+// While someone is editing, the notes are not swapped. But an OK on an alarm must still reach the
+// person's other devices, and the other way round: this moves only that.
+async function answers(){if(!signedIn()||syncing||navigator.onLine===false||!od.cfg.folder||od.cfg.accountId!==od.cfg.lastAccountId)return;syncing=true;
+ try{for(let n=0;n<4;n++){const got=await od.readJson(od.cfg.folder,FILE);if(got.missing)break;const theirs=HeadspaceSync.fromFile(got.data);let send=false;
+   for(const it of Object.values(items)){const there=it.shared&&!fam.pending[it.id]?theirs.views[it.id]:theirs.items[it.id];if(!there)continue;const a=it.ack||0,b=there.ack||0;if(a===b)continue;
+    const [from,to]=a>b?[it,there]:[there,it];to.ack=from.ack;to.m=to.m||{};if(from.m&&from.m.ack)to.m.ack=from.m.ack;if(a>b)send=true;else saved[it.id]=JSON.stringify(it)}
+   backup();if(!send)break;const w=await od.writeJson(od.cfg.folder,FILE,HeadspaceSync.toFile(theirs),got.etag);if(!w.conflict)break}}
+ catch(e){/* the ordinary sync tells */}finally{syncing=false;P.known=null;syncSoon(3000)}}
+// Look often while an alarm is on, so that OK on one device soon stops the others.
+setInterval(()=>{if(!shown.length||Date.now()-boxAt>180000||cloud==='error')return;if(busy())answers();else sync()},5000);
 // ---- Starting, joining and leaving the family folder ----
 const famSay=t=>$('famMsg').textContent=t;
 const idle=async()=>{while(syncing)await new Promise(r=>setTimeout(r,100))};
@@ -563,14 +599,14 @@ $('exportFile').onclick=async()=>{const name='headspace-'+day(new Date())+'.json
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});say('Exported.')}catch(e){say(e.name==='AbortError'?'Export cancelled.':'Could not export. Use Copy as text.')}return}
  const a=el('a'),url=URL.createObjectURL(file);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);say('Exported to '+name+'.')};
 // What has already passed does not ring again.
-function silence(it){const now=Date.now();if(it.at&&it.at<=now)it.rang=true;for(const s of it.steps)if(s.end&&s.end<=now)s.rang=true}
+function silence(it){const now=Date.now();if(it.at&&it.at<=now)it.rang=true;for(const s of it.steps)if(s.end&&s.end<=now)s.rang=true;HeadspaceSync.answered(it,now)}
 function importCopy(text){let data;try{data=JSON.parse(String(text).replace(/^\uFEFF/,'').trim())}catch(e){say('This is not a complete Headspace copy. Nothing was changed.');return false}
  if(!data||data.app!=='headspace'||!Array.isArray(data.items)){say('This is not a Headspace copy. Nothing was changed.');return false}
  if(data.schema>1){say('This copy is from a newer version of Headspace. Update the app first. Nothing was changed.');return false}
  const next={...items},added=[];let had=0,bad=0;
  for(const p of data.items){const it=HeadspaceSync.clean(p);if(!it){bad++;continue}if(Object.hasOwn(next,it.id)){had++;continue}
   // A shared note comes back as a private copy, with an id of its own.
-  if(it.shared){it.id='i'+HeadspaceSync.hash(it.id);delete it.shared;delete it.by;if(Object.hasOwn(next,it.id)){had++;continue}}HeadspaceSync.keepRang(it,it,Date.now());silence(it);HeadspaceSync.stamp(null,it,Date.now());next[it.id]=it;added.push(it)}
+  if(it.shared){it.id='i'+HeadspaceSync.hash(it.id);delete it.shared;delete it.by;if(Object.hasOwn(next,it.id)){had++;continue}}HeadspaceSync.keepRang(it,it);delete it.ring;silence(it);HeadspaceSync.stamp(null,it,Date.now());next[it.id]=it;added.push(it)}
  if(added.length){try{localStorage.setItem(KEYS.data,JSON.stringify(next))}catch(e){say('There is not enough space to save the copy. Nothing was changed.');return false}
   items=next;for(const it of added)saved[it.id]=JSON.stringify(it);changed()}
  const live=added.filter(i=>!i.archived&&!i.hidden).length,arch=added.filter(i=>i.archived).length,hid=added.length-live-arch;

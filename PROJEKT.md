@@ -72,7 +72,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **Language:** the app's interface is in English; note content is kept as written.
 
 - **Private by default.** Each note is private until it is shared with the family.
-- **Alarms on shared notes ring for everyone** who has the app open.
+- **Alarms on shared notes: each person is asked**, per note, whether they may sound (changed
+  2026-12-29; before that they were to ring for everyone). See "Alarms".
 - **The Claude key may be stored in the family folder**, so the user's daughter can sort too
   (`familjeappar.json` is in each person's own OneDrive). Never in exports.
 - **Keep Headspace's own look**, not the family apps' fonts.
@@ -87,7 +88,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   what is new in each version (`VERSIONS`; add an entry on every change).
 - `sw.js`: network first, saved copy offline. Raise `CACHE_NAME` together with `APP_VERSION`.
   It removes only caches starting with `headspace-`, because all family apps share one address.
-- `sync.js`: merge rules, no network. Tests: `node --test` (`tests/sync.test.mjs`).
+- `sync.js`: merge rules and which alarms are due, no network. Tests: `node --test` (`tests/sync.test.mjs`).
 - `tests/family.browser.mjs`: browser test of the family folder.
 - `onedrive.js`: Microsoft sign-in and file access, from Abroad but without `sharedWithMe`.
 - `manifest.json`, `icons/` (32, 180, 192, 512 px)
@@ -98,7 +99,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 `{"app":"headspace","schema":1,"exported":"<ISO time>","items":[...]}`, the same from the app and
 the artifact. Import adds items whose id is missing and never overwrites. Alarms and timers that
-have already passed do not ring again. Damaged items are cleaned or skipped. Never include the
+have already passed are not shown again. Damaged items are cleaned or skipped. Never include the
 Claude key.
 
 ## Sync (v1.2)
@@ -109,7 +110,8 @@ Claude key.
   Removed items, steps and notes leave a time stamp for 180 days (`deleted`, `gone`).
 - Writes use `If-Match` (or `If-None-Match: *` for a new file); on conflict: read, merge, write.
 - A file that cannot be read, or is from a newer version, is never written over.
-- Whether an alarm has rung stays on the device (`rang`), and is not in the file.
+- `rang` (this device has finished with an alarm) stays on the device. What is in the file is `ack`,
+  see "Alarms".
 - Notes are not swapped while someone is editing, dragging or pressing; sync waits.
 - Signing in with another Microsoft account than last time asks before adding the notes there.
 
@@ -132,6 +134,21 @@ Claude key.
 - A note's history and notes follow with it when it is shared; the app says so first.
 - Trouble with the family folder is shown in Settings and does not stop the personal sync.
 - Removing a person is done in OneDrive.
+
+## Alarms (v1.4)
+
+- **Sound:** three triads, 30 seconds, three triads, 30 seconds, three triads, 30 seconds, two triads
+  and two beeps. Then quiet. The message stays until OK (the user's own design).
+- **Shared notes:** silent, with no message, until the person answers Yes on the note. The answer is
+  personal, covers that note only, follows to the person's other devices and can be changed on the
+  note. Whoever sets the alarm, starts the timer, or shares a note with an alarm on it is not asked.
+- **OK counts on all of that person's devices** (`ack`: answered up to this time), not for others. While a message
+  is up the app looks in OneDrive every 5 seconds, for 3 minutes. `answers()` moves only this when
+  someone is in the middle of editing.
+- **App closed or phone locked when the alarm came:** the message is shown without sound, all missed
+  alarms together, unless already answered on another device.
+- `ack` and `ring` are per person: in the personal file, never in the family file.
+- Not tested on a real iPhone: the sound, and what happens when the phone is locked.
 
 ## Features today
 

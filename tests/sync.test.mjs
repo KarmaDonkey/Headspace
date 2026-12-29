@@ -68,11 +68,31 @@ test('the file round trips without loss and without the device\'s own alarm stat
   const d = doc(raw({ at: T, rang: true, order: 0, collapsed: true, log: [{ ts: 1, text: 'n', note: true }] }));
   assert.equal(text(S.fromFile(JSON.parse(text(d)))), text(d)); assert.ok(!text(d).includes('rang'));
 });
-test('alarms: own state is kept, late arrivals are silent, new ones ring', () => {
+test('alarms: only what is due, unanswered and allowed is shown', () => {
+  const ids = (it, now = T + 9) => S.due({ a: it }, now).map((d) => d.time);
+  assert.deepEqual(ids(raw({ at: T })), [T]); assert.deepEqual(ids(raw({ at: T }), T - 1), []);
+  assert.deepEqual(ids(raw({ at: T, ack: T })), []); assert.deepEqual(ids(raw({ at: T + 5, ack: T })), [T + 5]);
+  assert.deepEqual(ids(raw({ at: T, rang: true })), []); assert.deepEqual(ids(raw({ at: T, archived: T })), []);
+  assert.deepEqual(ids(raw({ steps: [{ t: 'x', end: T + 2 }, { t: 'y', end: T + 1 }, { t: 'z', end: T, done: true }] })), [T + 1, T + 2]);
+  assert.deepEqual(ids(raw({ at: T, shared: true })), []); assert.deepEqual(ids(raw({ at: T, shared: true, ring: 'no' })), []);
+  assert.deepEqual(ids(raw({ at: T, shared: true, ring: 'yes' })), [T]);
+});
+test('alarms: OK on one device counts on the others, a new time rings again', () => {
+  const base = raw({ at: T }), a = edit(base, T + 5, (i) => { i.ack = T; });
+  let m = S.keepRang(S.merge(doc(base), doc(a), T + 6).items.a, base); assert.deepEqual(S.due({ m }, T + 6), []);
+  m = S.merge(doc(a), doc(edit(base, T + 7, (i) => { i.at = T + 50; })), T + 8).items.a; assert.equal(S.due({ m }, T + 60).length, 1);
+});
+test('alarms: one that arrives after its time is shown, what v1.3 finished with is not', () => {
   const m = S.merge(doc(raw({ at: T })), doc(), T).items.a;
-  assert.equal(S.keepRang(S.copy(m), raw({ at: T, rang: false }), T + 9).rang, false);
-  assert.equal(S.keepRang(S.copy(m), null, T + 9).rang, true);
-  assert.equal(S.keepRang(S.copy(m), null, T - 9).rang, false);
+  assert.equal(S.due({ m: S.keepRang(S.copy(m), null) }, T + 9).length, 1);
+  const old = S.answered(raw({ at: T, rang: true }), T + 9); assert.equal(old.ack, T);
+  assert.deepEqual(S.due({ m: S.keepRang(S.merge(doc(old), doc(), T + 9).items.a, null) }, T + 9), []);
+});
+test('OK on an alarm does not bring back a deleted note, and is not in the family file', () => {
+  const a = edit(raw({ at: T }), T + 9, (i) => { i.ack = T; i.ring = 'yes'; });
+  assert.deepEqual(S.merge({ items: {}, deleted: { a: T + 5 } }, doc(a), T + 10).items, {});
+  assert.ok(!/ack|ring/.test(JSON.stringify(S.toFile(doc(a), 'family'))));
+  assert.deepEqual(S.viewOf(a), { m: { ack: T + 9, ring: T + 9 }, ack: T, ring: 'yes' });
 });
 test('devices that edit at random always end up alike', () => {
   let seed = 7; const r = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;

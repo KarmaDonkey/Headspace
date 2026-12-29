@@ -10,9 +10,10 @@
   shared notes, without anything about how someone sees them.
 */
 (() => {
-  const FIELDS = ['title', 'note', 'at', 'archived', 'hidden', 'collapsed', 'order'];
-  // How one person sees a note. Never in the family file.
-  const VIEW = ['hidden', 'collapsed', 'order'];
+  const FIELDS = ['title', 'note', 'at', 'archived', 'hidden', 'collapsed', 'order', 'ack', 'ring'];
+  // How one person sees a note. Never in the family file. ack: alarms up to this time have been
+  // answered with OK. ring: 'yes' or 'no', whether alarms on a shared note may sound for this person.
+  const VIEW = ['hidden', 'collapsed', 'order', 'ack', 'ring'];
   const STEP_FIELDS = ['t', 'done', 'end'];
   const KEEP = 180 * 864e5;
   const ID = /^[a-z0-9]{1,40}$/i;
@@ -80,6 +81,8 @@
     if (p.hidden === true) it.hidden = true;
     if (p.collapsed === true) it.collapsed = true;
     if (Number.isFinite(p.order)) it.order = p.order;
+    if (num(p.ack) > 0) it.ack = p.ack;
+    if (p.ring === 'yes' || p.ring === 'no') it.ring = p.ring;
     if (p.shared === true) it.shared = true;
     if (p.by && typeof p.by === 'object' && str(p.by.id)) it.by = { id: p.by.id.slice(0, 100), name: str(p.by.name).slice(0, 80) };
     nameParts(it);
@@ -87,7 +90,8 @@
   }
 
   const latestStep = (s) => Math.max(0, ...Object.values(s.m || {}));
-  const latest = (it) => Math.max(it.created || 0, ...Object.values(it.m || {}), ...Object.values(it.gone || {}),
+  // Answering an alarm is not a change to the note, so it never brings back a deleted one.
+  const latest = (it) => Math.max(it.created || 0, ...Object.entries(it.m || {}).filter(([k]) => k !== 'ack' && k !== 'ring').map(([, v]) => v), ...Object.values(it.gone || {}),
     ...it.steps.map(latestStep), ...(it.log || []).map((e) => Math.max(e.ts || 0, e.u || 0)));
 
   // Marks what changed since prev (the item as it was last saved).
@@ -166,6 +170,8 @@
     if (it.hidden === true) out.hidden = true;
     if (it.collapsed === true) out.collapsed = true;
     if (Number.isFinite(it.order)) out.order = it.order;
+    if (num(it.ack) > 0) out.ack = it.ack;
+    if (it.ring === 'yes' || it.ring === 'no') out.ring = it.ring;
     return out;
   }
   function mergeViews(a, b) {
@@ -238,15 +244,32 @@
     return { items, deleted: stamps(data.deleted), views, family };
   }
 
-  // Puts back what this device knows about its own alarms. An alarm that
-  // arrives here after its time does not ring.
-  function keepRang(it, mine, now) {
+  // Puts back what this device knows about its own alarms (rang: nothing more to show).
+  function keepRang(it, mine) {
     const old = byId(mine ? mine.steps : []);
-    for (const s of it.steps) { const o = old.get(s.id); s.rang = o && o.end === s.end ? o.rang === true : s.end > 0 && s.end <= now; }
-    it.rang = mine && mine.at === it.at ? mine.rang === true : it.at > 0 && it.at <= now;
+    for (const s of it.steps) { const o = old.get(s.id); s.rang = !!o && o.end === s.end && o.rang === true; }
+    it.rang = !!mine && mine.at === it.at && mine.rang === true;
     if (it.archived || (it.steps.length && it.steps.every((s) => s.done))) it.rang = true;
     return it;
   }
 
-  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef };
+  // Alarms and timers that have come due and that nobody has answered: [{ id, time, step }].
+  function due(items, now) {
+    const out = [];
+    for (const it of Object.values(items)) {
+      if (it.archived || (it.shared && it.ring !== 'yes')) continue;
+      const open = (time, rang) => time > (it.ack || 0) && time <= now && !rang;
+      if (open(it.at, it.rang)) out.push({ id: it.id, time: it.at });
+      for (const s of it.steps) if (!s.done && open(s.end, s.rang)) out.push({ id: it.id, time: s.end, step: s.id });
+    }
+    return out.sort((a, b) => a.time - b.time);
+  }
+  // What this device has already finished with (also before v1.4) counts as answered everywhere.
+  function answered(it, now) {
+    const past = [it.rang ? it.at : 0, ...it.steps.map((s) => (s.rang ? s.end : 0))].filter((t) => t > (it.ack || 0) && t <= now);
+    if (past.length) it.ack = Math.max(...past);
+    return it;
+  }
+
+  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef, due, answered };
 })();
