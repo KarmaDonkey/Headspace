@@ -4,6 +4,28 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 `KarmaDonkey/projekt-nav` (`konventioner/gemensamt.md`, `konventioner/familjeappar.md`,
 `monster/onedrive.md`); this project follows them.
 
+## Handover (2026-12-29)
+
+- **Live: v1.2.** v1.3 is finished and tested in a simulated iPhone on the branch
+  `claude/vibrant-hypatia-h7x8sp`, but **not published**. The user has not said yes to publishing.
+- **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
+  after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
+  asked to throw something away, remove all of it or say what is left. If unclear, ask and wait.
+- **To publish:** pull request from the branch, squash merge, then check that the files on
+  https://karmadonkey.github.io/Headspace/ match `main` (Pages can take a few minutes). GitHub
+  deletes the branch after the merge. Mark the version as published in this file.
+- **Next, not started:** v1.4 family folder. First test that an invitation link works with
+  personal Microsoft accounts (`/shares/...` in Graph); not confirmed. Notes are private until
+  shared, and the "personal view" decisions are below.
+- **v1.5:** Claude key from `familjeappar.json`. Proposed model Claude Opus 5.6 (30-day data
+  retention). Abroad's `ai.js` and `vendor/` can be copied.
+- **Other apps:** Ledger, Abroad and forening-bokforing still use `sharedWithMe`. The warning is
+  in projekt-nav, `monster/onedrive.md`. Abroad's `sw.js` also deletes other apps' caches.
+- **Tests:** only `node --test` (merge rules) is in the repository. The browser tests with a
+  simulated OneDrive were temporary files and are not saved here.
+- **Not confirmed by the user:** whether the notes have been moved from the artifact, and the
+  gestures on a real iPhone. The artifact is kept as a reserve.
+
 ## Status (2026-12-29)
 
 - Moved from the branch `headspace` in `KarmaDonkey/Familjeappar` to this repository.
