@@ -65,15 +65,12 @@ input:not([type=checkbox]):focus,textarea:focus,.live:focus{outline:0;box-shadow
 .frost i{position:absolute;aspect-ratio:1;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);opacity:0;animation:twinkle .6s ease-in-out 2}
 @keyframes frost{0%{clip-path:inset(-8px 100% -8px -8px);opacity:1}59%{clip-path:inset(-8px);opacity:1}100%{clip-path:inset(-8px);opacity:0}}
 @keyframes twinkle{0%,100%{opacity:0;transform:scale(.2) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}}
-#mode{border:0;background:none;padding:2px;min-height:36px;line-height:0;cursor:pointer}
-#mode{color:#353241}#mode .sun{display:none}
+#gear{order:2;border:0;background:none;color:var(--ink);width:44px;height:44px;margin-right:-8px;padding:8px;line-height:0;cursor:pointer}
 body.dark{color-scheme:dark;--bg:#17161c;--card:#17161c;--ink:#ecebf0;--dim:#9b98a6;--line:#2c3346;--acc:#b9a0ff;--accink:#17161c}
-body.dark #mode{color:#ffd978}body.dark #mode .sun{display:inline}body.dark #mode .moon{display:none}
 body.dark header{background:#0f0e13;border-color:#302d3a}
 body.dark .card>.head,body.dark #list .editing>input:first-child{background:#342b52}
 body.dark .card:has(.live:focus) .live,body.dark #list .editing input,body.dark #list .editing textarea{color:#f3bcc4}
 body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:screen;opacity:.35}
-#mode{order:2}
 #demo.card{background:transparent;color:var(--acc)}
 #list .card button.fold{padding:0;width:24px;flex:none;font-size:18px}
 #list .card.folded{margin-top:0}#list .card.folded>.head{border-bottom:2px solid var(--bg)}
@@ -105,13 +102,18 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #home{display:inline-block;color:var(--acc);font-size:14px;font-weight:600;line-height:32px;text-decoration:none}
 #signin{background:var(--acc);color:var(--accink);border:0;font-weight:700;width:100%;min-height:44px;margin:8px 0 4px}
 #signin[hidden]{display:none}
-#cloud>summary,#backup>summary{color:var(--acc);width:fit-content;padding-right:24px}
-#cloud .acts,#backup .acts{display:flex;gap:8px;flex-wrap:wrap}#cloud .acts button,#backup .acts button{padding:0 14px 0 0}
-#version{line-height:32px;margin-top:32px;text-align:center}
+.page{position:fixed;inset:0;z-index:7;overflow:auto;overscroll-behavior:contain;background:var(--bg)}.page[hidden]{display:none}
+.page>*{max-width:520px;margin:0 auto}.bar{display:flex;justify-content:space-between;align-items:center}.bar h1:focus{outline:0}
+.bar button{border:0;background:none;color:var(--acc);font-weight:700;padding:0;min-width:60px;min-height:44px;text-align:right}
+.lines{min-height:calc(100% - 73px);padding:0 18px 96px;background:repeating-linear-gradient(transparent 0 30px,var(--line) 30px 32px)}
+.page h2{margin:0 -18px;padding:0 18px;font-size:18px;font-weight:800;line-height:32px;background:#e6dcfb}body.dark .page h2{background:#342b52}
+.page .acts{display:flex;gap:0 20px;flex-wrap:wrap}.page .acts button{padding:0}.page button[hidden]{display:none}
+#looks button{color:var(--dim)}#looks [aria-pressed=true]{color:var(--acc);font-weight:800;text-decoration:underline;text-underline-offset:4px}
+#versions ul{margin:0;padding-left:20px}
 </style></head><body><main>
 <header>
 <a id="home" href="https://karmadonkey.github.io/Familjeappar/">← Familjeappar</a>
-<div style="display:flex;justify-content:space-between;align-items:center"><button id="mode" aria-label="Dark mode" ><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button><h1>Headspace</h1></div>
+<div style="display:flex;justify-content:space-between;align-items:center"><button id="gear" aria-label="Settings"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 3.09 14H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.18-2.8l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 10 3.09V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.18l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 20.91 10H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button><h1>Headspace</h1></div>
 <div class="dim">Write it down and get it out of your head. Alarms here only sound while the app is open.</div>
 <div id="status" class="dim" role="status"></div>
 <button id="signin" hidden>Sign in with Microsoft</button>
@@ -126,11 +128,21 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 <div id="sorter" role="group" aria-label="Order"><button data-sort="date" aria-label="Sort by date"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="up" d="M8 20V4M4 8l4-4 4 4"/><path class="down" d="M16 4v16M12 16l4 4 4-4"/></svg></button><button data-sort="manual">Manual</button></div>
 <div id="list"></div>
 <button id="demo" class="card" style="width:100%;display:none">Add two examples</button>
-<details class="card" id="cloud" hidden><summary><b>OneDrive</b></summary>
+</div>
+</main>
+<div id="probe" aria-hidden="true"></div>
+<div id="carpet" tabindex="0" role="button" aria-label="Hidden items, double tap to open"><i></i><span>Hide in Backspace</span></div>
+<div id="settings" class="page" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
+<header><div class="bar"><h1 id="settingsTitle" tabindex="-1">Settings</h1><button id="settingsDone">Done</button></div></header>
+<div class="lines">
+<section class="card" id="looks"><h2>Appearance</h2>
+ <div class="acts" role="group" aria-label="Appearance"><button data-theme="">Automatic</button><button data-theme="light">Light</button><button data-theme="dark">Dark</button></div>
+</section>
+<section class="card" id="cloud"><h2>OneDrive</h2>
  <div class="dim" id="account"></div>
- <div class="acts"><button id="syncNow">Sync now</button><button id="signOut">Sign out</button></div>
-</details>
-<details class="card" id="backup"><summary><b>Backup</b></summary>
+ <div class="acts"><button id="signin2">Sign in with Microsoft</button><button id="syncNow">Sync now</button><button id="signOut">Sign out</button></div>
+</section>
+<section class="card" id="backup"><h2>Backup</h2>
  <div class="dim">Export everything, also archived and hidden items. The copy is not encrypted, so keep it somewhere private.</div>
  <div class="acts"><button id="exportFile">Export to file</button><button id="exportText">Copy as text</button></div>
  <div class="dim">Import adds what is missing. Items you already have are left as they are.</div>
@@ -138,19 +150,24 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
  <textarea id="importText" aria-label="Paste a copy here" placeholder="Or paste a copy here" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
  <div class="acts"><button id="importPasted">Import pasted text</button></div>
  <input type="file" id="importPick" accept=".json,.txt,application/json,text/plain" hidden><div id="backupMsg" class="dim" role="status"></div>
-</details>
-<div id="version" class="dim"></div>
-</div>
-</main>
-<div id="probe" aria-hidden="true"></div>
-<div id="carpet" tabindex="0" role="button" aria-label="Hidden items, double tap to open"><i></i><span>Hide in Backspace</span></div>
+</section>
+<section class="card"><h2>About</h2><div class="acts"><button id="openAbout">About Headspace <span id="version" class="dim"></span></button></div></section>
+</div></div>
+<div id="about" class="page" role="dialog" aria-modal="true" aria-labelledby="aboutTitle" hidden>
+<header><div class="bar"><h1 id="aboutTitle" tabindex="-1">About Headspace</h1><button id="aboutBack">Back</button></div></header>
+<div class="lines"><div id="versions"></div></div></div>
 <div id="alert"><div id="alertText"></div><button id="ok">OK</button></div>
 <script src="sync.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.2';
+const APP_VERSION='1.3';
+// Newest first. Shown under Settings, About.
+const VERSIONS=[
+ ['1.3','29 Dec 2026',['Settings page behind the cogwheel: appearance, OneDrive and backup.','Appearance can follow the phone, or always be light or dark.','This page, with what is new in each version.']],
+ ['1.2','29 Dec 2026',['Sign in with Microsoft. Notes are saved in your own OneDrive and synced between your devices.']],
+ ['1.1','29 Dec 2026',['Export and import of all notes, as a file or as text.']],
+ ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
-$('version').textContent='Headspace v'+APP_VERSION;
 // All family apps share one address, so every key starts with the app's name.
 const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
@@ -351,7 +368,8 @@ function showCloud(){const t=$('status'),b=$('signin');
   offline:'Offline. Saved on this device, OneDrive is updated later.',expired:'Saved on this device. Sign in again to update OneDrive.',error:cloudMsg};
  t.textContent=(full?'This device is out of space, so the latest change is not saved here. ':'')+texts[cloud]+(cloud==='off'&&cloudMsg?' '+cloudMsg:'');
  b.hidden=!od||signedIn();b.textContent=cloud==='expired'?'Sign in again':'Sign in with Microsoft';
- $('cloud').hidden=!signedIn();$('account').textContent=signedIn()?(od.cfg.account?'Signed in as '+od.cfg.account+'. ':'')+'Your notes are in the folder '+FOLDER+'. Only you can see them.':''}
+ for(const id of ['syncNow','signOut'])$(id).hidden=!signedIn();$('signin2').hidden=b.hidden;$('signin2').textContent=b.textContent;
+ $('account').textContent=signedIn()?(od.cfg.account?'Signed in as '+od.cfg.account+'. ':'')+'Your notes are in the folder '+FOLDER+'. '+t.textContent:'Not signed in. Your notes are saved on this device only.'}
 function setCloud(state,msg){cloud=state;cloudMsg=msg||'';showCloud()}
 function syncSoon(ms){if(!signedIn())return;clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms||1500)}
 // Takes in what the merge gave. Returns false when nothing differed.
@@ -390,7 +408,7 @@ async function startCloud(){try{const m=await import('./onedrive.js');odText=m.e
  if(signedIn()&&navigator.onLine!==false&&!(back&&back.ok)){try{await od.token()}catch(e){}}
  if(!signedIn()){if(!back&&!busy()&&!$('dump').value&&od.renewQuietly())return;setCloud(od.cfg.expired?'expired':'off');return}
  showCloud();sync()}
-$('signin').onclick=()=>{$('status').textContent='Opening Microsoft…';od.startLogin().catch(()=>setCloud('off','Could not start the sign-in. Try again.'))};
+$('signin').onclick=$('signin2').onclick=()=>{$('status').textContent='Opening Microsoft…';od.startLogin().catch(()=>setCloud('off','Could not start the sign-in. Try again.'))};
 $('syncNow').onclick=()=>{known=null;sync()};
 $('signOut').onclick=()=>{if(!confirm('Sign out? Your notes stay on this device and in OneDrive, but stop syncing.'))return;od.signOut();known=null;clearTimeout(syncTimer);setCloud('off')};
 addEventListener('online',()=>syncSoon(500));addEventListener('offline',()=>{if(signedIn())setCloud('offline')});
@@ -400,11 +418,17 @@ setInterval(()=>{if(document.visibilityState==='visible'&&!busy()&&cloud!=='erro
 const system=matchMedia('(prefers-color-scheme: dark)');
 function chosen(){try{return localStorage.getItem(KEYS.theme)}catch(e){return null}}
 const tint=dark=>document.querySelector('meta[name=theme-color]').content=dark?'#0f0e13':'#ffffff';
-function mode(){const c=chosen(),dark=c?c==='dark':system.matches;document.body.classList.toggle('dark',dark);tint(dark);$('mode').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')}
-$('mode').onclick=()=>{const dark=!document.body.classList.contains('dark');
- try{if(dark===system.matches)localStorage.removeItem(KEYS.theme);else localStorage.setItem(KEYS.theme,dark?'dark':'light')}catch(e){}
- document.body.classList.toggle('dark',dark);tint(dark);$('mode').setAttribute('aria-label',dark?'Switch to light mode':'Switch to dark mode')};
-system.addEventListener('change',()=>{try{localStorage.removeItem(KEYS.theme)}catch(e){}mode()});
+function mode(){const c=chosen(),dark=c?c==='dark':system.matches;document.body.classList.toggle('dark',dark);tint(dark);
+ for(const b of document.querySelectorAll('#looks button'))b.setAttribute('aria-pressed',b.dataset.theme===(c||''))}
+for(const b of document.querySelectorAll('#looks button'))b.onclick=()=>{try{if(b.dataset.theme)localStorage.setItem(KEYS.theme,b.dataset.theme);else localStorage.removeItem(KEYS.theme)}catch(e){}mode()};
+system.addEventListener('change',mode);
+// ---- Settings and About ----
+function page(id,open,focus){$(id).hidden=!open;document.body.style.overflow=$('settings').hidden?'':'hidden';if(open)$(id).scrollTop=0;$(focus).focus({preventScroll:true})}
+$('gear').onclick=()=>page('settings',true,'settingsTitle');$('settingsDone').onclick=()=>page('settings',false,'gear');
+$('openAbout').onclick=()=>page('about',true,'aboutTitle');$('aboutBack').onclick=()=>page('about',false,'openAbout');
+addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('about').hidden)$('aboutBack').click();else if(!$('settings').hidden)$('settingsDone').click()});
+$('version').textContent='v'+APP_VERSION;
+for(const [v,date,news] of VERSIONS){const c=el('section','card'),ul=el('ul');for(const n of news)ul.append(el('li','',n));c.append(el('h2','','Version '+v+(v===APP_VERSION?' (this one)':'')),el('div','dim',date),ul);$('versions').append(c)}
 mode();
 setOrder(order);
 let frost=null;

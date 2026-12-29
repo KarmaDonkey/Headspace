@@ -4,6 +4,27 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 `KarmaDonkey/projekt-nav` (`konventioner/gemensamt.md`, `konventioner/familjeappar.md`,
 `monster/onedrive.md`); this project follows them.
 
+## Handover (2026-12-29)
+
+- **Live: v1.3**, published 2026-12-29 after the user's yes. Tested in a simulated iPhone only.
+- **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
+  after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
+  asked to throw something away, remove all of it or say what is left. If unclear, ask and wait.
+- **To publish:** pull request from the branch, squash merge, then check that the files on
+  https://karmadonkey.github.io/Headspace/ match `main` (Pages can take a few minutes). GitHub
+  deletes the branch after the merge. Mark the version as published in this file.
+- **Next, not started:** v1.4 family folder. First test that an invitation link works with
+  personal Microsoft accounts (`/shares/...` in Graph); not confirmed. Notes are private until
+  shared, and the "personal view" decisions are below.
+- **v1.5:** Claude key from `familjeappar.json`. Proposed model Claude Opus 5.6 (30-day data
+  retention). Abroad's `ai.js` and `vendor/` can be copied.
+- **Other apps:** Ledger, Abroad and forening-bokforing still use `sharedWithMe`. The warning is
+  in projekt-nav, `monster/onedrive.md`. Abroad's `sw.js` also deletes other apps' caches.
+- **Tests:** only `node --test` (merge rules) is in the repository. The browser tests with a
+  simulated OneDrive were temporary files and are not saved here.
+- **Not confirmed by the user:** whether the notes have been moved from the artifact, and the
+  gestures on a real iPhone. The artifact is kept as a reserve.
+
 ## Status (2026-12-29)
 
 - Moved from the branch `headspace` in `KarmaDonkey/Familjeappar` to this repository.
@@ -15,9 +36,11 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   Icon: a head with a check mark, chosen by the user. Do not change it unless asked.
 - **v1.1 (export and import), published 2026-12-29.** "Backup" at
   the bottom of the page. The artifact has a "Copy all notes" button since 2026-12-29.
-- **v1.2 (OneDrive for each person), published 2026-12-29.** Tested
-  against a simulated OneDrive only; the real sign-in can only be tested on the live address.
-  The redirect address is added in Azure (user, 2026-12-29).
+- **v1.2 (OneDrive for each person), published 2026-12-29.** Sign-in and sync confirmed by the
+  user on iPhone and PC, against the real OneDrive.
+- **v1.3 (Settings page), published 2026-12-29.** A cogwheel replaces the theme button. Settings holds appearance, OneDrive, backup and About. The archive stays at
+  the bottom of the main page (user's decision).
+- **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
 
 ## Plan (approved step by step)
@@ -25,9 +48,10 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 1. v1.0 Basics (see Status)
 2. v1.1 Export and import (see Status and "Backup format")
 3. v1.2 OneDrive for each person: `FamilyApps/Headspace Personal` (see "Sync")
-4. v1.3 Family folder `FamilyApps/Headspace` in the user's OneDrive, invitation, share per note
-5. v1.4 Claude sorting of text and photos
-6. Later: a tile in Familjeappar
+4. v1.3 Settings page (see Status)
+5. v1.4 Family folder `FamilyApps/Headspace` in the user's OneDrive, invitation, share per note
+6. v1.5 Claude sorting of text and photos
+7. Later: a tile in Familjeappar
 
 ## Decisions (2026-12-29)
 
@@ -53,7 +77,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Files
 
-- `index.html`: the whole app. `APP_VERSION` is shown at the bottom of the page.
+- `index.html`: the whole app. `APP_VERSION` is shown under Settings, About, with
+  what is new in each version (`VERSIONS`; add an entry on every change).
 - `sw.js`: network first, saved copy offline. Raise `CACHE_NAME` together with `APP_VERSION`.
   It removes only caches starting with `headspace-`, because all family apps share one address.
 - `sync.js`: merge rules, no network. Tests: `node --test` (`tests/sync.test.mjs`).
