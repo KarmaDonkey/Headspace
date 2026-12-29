@@ -4,9 +4,16 @@
   changed), so changes made on two devices are combined field by field and
   step by step. The newest change to the same field wins. Removed things leave
   a time stamp for 180 days, so another device does not bring them back.
+
+  There are two kinds of file. The personal one holds a person's private notes,
+  and how that person sees the shared ones (views). The family one holds the
+  shared notes, without anything about how someone sees them.
 */
 (() => {
-  const FIELDS = ['title', 'note', 'at', 'archived', 'hidden', 'collapsed', 'order'];
+  const FIELDS = ['title', 'note', 'at', 'archived', 'hidden', 'collapsed', 'order', 'ack', 'ring'];
+  // How one person sees a note. Never in the family file. ack: alarms up to this time have been
+  // answered with OK. ring: 'yes' or 'no', whether alarms on a shared note may sound for this person.
+  const VIEW = ['hidden', 'collapsed', 'order', 'ack', 'ring'];
   const STEP_FIELDS = ['t', 'done', 'end'];
   const KEEP = 180 * 864e5;
   const ID = /^[a-z0-9]{1,40}$/i;
@@ -74,12 +81,17 @@
     if (p.hidden === true) it.hidden = true;
     if (p.collapsed === true) it.collapsed = true;
     if (Number.isFinite(p.order)) it.order = p.order;
+    if (num(p.ack) > 0) it.ack = p.ack;
+    if (p.ring === 'yes' || p.ring === 'no') it.ring = p.ring;
+    if (p.shared === true) it.shared = true;
+    if (p.by && typeof p.by === 'object' && str(p.by.id)) it.by = { id: p.by.id.slice(0, 100), name: str(p.by.name).slice(0, 80) };
     nameParts(it);
     return it;
   }
 
   const latestStep = (s) => Math.max(0, ...Object.values(s.m || {}));
-  const latest = (it) => Math.max(it.created || 0, ...Object.values(it.m || {}), ...Object.values(it.gone || {}),
+  // Answering an alarm is not a change to the note, so it never brings back a deleted one.
+  const latest = (it) => Math.max(it.created || 0, ...Object.entries(it.m || {}).filter(([k]) => k !== 'ack' && k !== 'ring').map(([, v]) => v), ...Object.values(it.gone || {}),
     ...it.steps.map(latestStep), ...(it.log || []).map((e) => Math.max(e.ts || 0, e.u || 0)));
 
   // Marks what changed since prev (the item as it was last saved).
@@ -136,17 +148,58 @@
     out.steps = union(a.steps, b.steps, mergeStep).filter((s) => !(gone[s.id] >= latestStep(s) && gone[s.id]));
     out.log = union(a.log || [], b.log || [], mergeEntry).filter((e) => !(gone[e.id] >= (e.u || e.ts)));
     out.m = join(a.m, b.m); out.gone = recent(gone, now);
+    const by = [a.by, b.by].filter(Boolean).sort((x, y) => order(text(x), text(y)))[0];
+    if (by) out.by = by;
     return out;
   }
 
   // One fixed form, without what belongs to a single device (whether an alarm has rung).
-  function plain(it) {
+  function plain(it, family) {
     const out = { id: it.id, created: it.created };
-    for (const f of FIELDS) if (it[f] !== undefined && it[f] !== false) out[f] = it[f];
+    for (const f of FIELDS) if (it[f] !== undefined && it[f] !== false && !(family && VIEW.includes(f))) out[f] = it[f];
     out.steps = it.steps.map((s) => ({ id: s.id, p: s.p, t: s.t, done: s.done, min: s.min, end: s.end, m: join(s.m) })).sort((x, y) => x.p - y.p || order(x.id, y.id));
     out.log = (it.log || []).map((e) => Object.assign({ id: e.id, ts: e.ts, text: e.text }, e.note && { note: true }, e.u && { u: e.u })).sort((x, y) => x.ts - y.ts || order(x.id, y.id));
     out.m = join(it.m); out.gone = join(it.gone);
+    if (family) { for (const f of VIEW) delete out.m[f]; if (it.by) out.by = { id: it.by.id, name: it.by.name }; }
     return out;
+  }
+
+  // How this person sees one shared note: { hidden, collapsed, order, m }.
+  function viewOf(it) {
+    const out = { m: clocks(it.m, VIEW) };
+    if (it.hidden === true) out.hidden = true;
+    if (it.collapsed === true) out.collapsed = true;
+    if (Number.isFinite(it.order)) out.order = it.order;
+    if (num(it.ack) > 0) out.ack = it.ack;
+    if (it.ring === 'yes' || it.ring === 'no') out.ring = it.ring;
+    return out;
+  }
+  function mergeViews(a, b) {
+    const out = {};
+    for (const id of [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].sort()) {
+      const x = (a || {})[id] || (b || {})[id], y = (b || {})[id] || x, v = {};
+      for (const f of VIEW) { const w = pick(x, y, f)[f]; if (w !== undefined) v[f] = w; }
+      v.m = join(x.m, y.m); out[id] = viewOf(v);
+    }
+    return out;
+  }
+  // Puts a view on a shared note, in place of the one it had.
+  function look(it, view) {
+    for (const f of VIEW) { delete it[f]; if (it.m) delete it.m[f]; }
+    if (view) { const v = viewOf(view), m = v.m; delete v.m; Object.assign(it, v); it.m = Object.assign(it.m || {}, m); }
+    return it;
+  }
+  // Which family folder a person uses: { ts, driveId, id }, or { ts, none } after leaving.
+  const REF = /^[a-z0-9!_-]{1,200}$/i;
+  function cleanRef(v) {
+    if (!v || typeof v !== 'object' || !(num(v.ts) > 0)) return null;
+    if (v.none === true) return { ts: v.ts, none: true };
+    return REF.test(str(v.driveId)) && REF.test(str(v.id)) ? { ts: v.ts, driveId: v.driveId, id: v.id } : null;
+  }
+  function newestRef(a, b) {
+    if (!a || !b) return a || b || null;
+    if (a.ts !== b.ts) return a.ts > b.ts ? a : b;
+    return text(cleanRef(a)) >= text(cleanRef(b)) ? a : b;
   }
 
   // a and b: { items: {id: item}, deleted: {id: time} }. Returns new objects.
@@ -157,33 +210,66 @@
       const it = mergeItem(x || y, y || x, now);
       if (deleted[id] && deleted[id] >= latest(it)) continue;
       delete deleted[id];
+      // The whole item, also when it came from the family file.
       items[id] = copy(plain(it));
+      if (it.by) items[id].by = copy(it.by);
     }
-    return { items, deleted };
+    return { items, deleted, views: mergeViews(a.views, b.views), family: newestRef(a.family, b.family) };
   }
 
-  const toFile = (doc) => ({ app: 'headspace', kind: 'personal', schema: 1, items: Object.keys(doc.items).sort().map((id) => plain(doc.items[id])), deleted: join(doc.deleted) });
-  const same = (a, b) => text(toFile(a)) === text(toFile(b));
+  // Schema 2 of the personal file is used only by those who have a family folder.
+  function toFile(doc, kind = 'personal') {
+    const fam = kind === 'family', ref = fam ? null : cleanRef(doc.family);
+    const out = { app: 'headspace', kind, schema: ref ? 2 : 1, items: Object.keys(doc.items).sort().map((id) => plain(doc.items[id], fam)), deleted: join(doc.deleted) };
+    if (ref) { out.views = mergeViews(doc.views); out.family = ref; }
+    return out;
+  }
+  const same = (a, b, kind) => text(toFile(a, kind)) === text(toFile(b, kind));
 
   // Refuses anything it does not fully understand, so it is never written over.
-  function fromFile(data) {
+  function fromFile(data, kind = 'personal') {
     const fail = (code) => { const e = new Error(code); e.code = code; throw e; };
-    if (!data || data.app !== 'headspace' || data.kind !== 'personal' || !Array.isArray(data.items)) fail('bad_file');
-    if (data.schema !== 1) fail('newer_file');
-    const items = {};
-    for (const p of data.items) { const it = clean(p); if (!it || it.id !== p.id || items[it.id]) fail('bad_file'); items[it.id] = it; }
-    return { items, deleted: stamps(data.deleted) };
+    if (!data || data.app !== 'headspace' || data.kind !== kind || !Array.isArray(data.items)) fail('bad_file');
+    if (data.schema !== 1 && !(kind === 'personal' && data.schema === 2)) fail('newer_file');
+    const items = {}, views = {};
+    for (const p of data.items) {
+      const it = clean(p);
+      if (!it || it.id !== p.id || items[it.id]) fail('bad_file');
+      delete it.shared; if (kind === 'family') look(it, null); else delete it.by;
+      items[it.id] = it;
+    }
+    const family = data.schema === 2 ? cleanRef(data.family) : null;
+    if (data.schema === 2 && !family) fail('bad_file');
+    if (family && data.views && typeof data.views === 'object') for (const [id, v] of Object.entries(data.views)) if (goodId(id) && v && typeof v === 'object') views[id] = viewOf(v);
+    return { items, deleted: stamps(data.deleted), views, family };
   }
 
-  // Puts back what this device knows about its own alarms. An alarm that
-  // arrives here after its time does not ring.
-  function keepRang(it, mine, now) {
+  // Puts back what this device knows about its own alarms (rang: nothing more to show).
+  function keepRang(it, mine) {
     const old = byId(mine ? mine.steps : []);
-    for (const s of it.steps) { const o = old.get(s.id); s.rang = o && o.end === s.end ? o.rang === true : s.end > 0 && s.end <= now; }
-    it.rang = mine && mine.at === it.at ? mine.rang === true : it.at > 0 && it.at <= now;
+    for (const s of it.steps) { const o = old.get(s.id); s.rang = !!o && o.end === s.end && o.rang === true; }
+    it.rang = !!mine && mine.at === it.at && mine.rang === true;
     if (it.archived || (it.steps.length && it.steps.every((s) => s.done))) it.rang = true;
     return it;
   }
 
-  globalThis.HeadspaceSync = { clean, stamp, merge, toFile, fromFile, same, keepRang, latest, copy };
+  // Alarms and timers that have come due and that nobody has answered: [{ id, time, step }].
+  function due(items, now) {
+    const out = [];
+    for (const it of Object.values(items)) {
+      if (it.archived || (it.shared && it.ring !== 'yes')) continue;
+      const open = (time, rang) => time > (it.ack || 0) && time <= now && !rang;
+      if (open(it.at, it.rang)) out.push({ id: it.id, time: it.at });
+      for (const s of it.steps) if (!s.done && open(s.end, s.rang)) out.push({ id: it.id, time: s.end, step: s.id });
+    }
+    return out.sort((a, b) => a.time - b.time);
+  }
+  // What this device has already finished with (also before v1.4) counts as answered everywhere.
+  function answered(it, now) {
+    const past = [it.rang ? it.at : 0, ...it.steps.map((s) => (s.rang ? s.end : 0))].filter((t) => t > (it.ack || 0) && t <= now);
+    if (past.length) it.ack = Math.max(...past);
+    return it;
+  }
+
+  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef, due, answered };
 })();

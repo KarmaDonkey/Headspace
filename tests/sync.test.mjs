@@ -59,17 +59,40 @@ test('steps added at the same time are both kept, in the same order everywhere',
 test('files it does not understand are refused', () => {
   for (const f of [null, {}, [], { app: 'headspace', kind: 'personal', schema: 1 }, { app: 'headspace', kind: 'personal', schema: 1, items: [null] }, { app: 'headspace', kind: 'personal', schema: 1, items: [{ id: 'a"', title: 'x' }] }])
     assert.throws(() => S.fromFile(f), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 2, items: [] }), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 3, items: [] }), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 2, items: [] }), /bad_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 2, items: [] }, 'family'), /newer_file/);
+  assert.throws(() => S.fromFile(S.toFile(doc(raw())), 'family'), /bad_file/);
 });
 test('the file round trips without loss and without the device\'s own alarm state', () => {
   const d = doc(raw({ at: T, rang: true, order: 0, collapsed: true, log: [{ ts: 1, text: 'n', note: true }] }));
   assert.equal(text(S.fromFile(JSON.parse(text(d)))), text(d)); assert.ok(!text(d).includes('rang'));
 });
-test('alarms: own state is kept, late arrivals are silent, new ones ring', () => {
+test('alarms: only what is due, unanswered and allowed is shown', () => {
+  const ids = (it, now = T + 9) => S.due({ a: it }, now).map((d) => d.time);
+  assert.deepEqual(ids(raw({ at: T })), [T]); assert.deepEqual(ids(raw({ at: T }), T - 1), []);
+  assert.deepEqual(ids(raw({ at: T, ack: T })), []); assert.deepEqual(ids(raw({ at: T + 5, ack: T })), [T + 5]);
+  assert.deepEqual(ids(raw({ at: T, rang: true })), []); assert.deepEqual(ids(raw({ at: T, archived: T })), []);
+  assert.deepEqual(ids(raw({ steps: [{ t: 'x', end: T + 2 }, { t: 'y', end: T + 1 }, { t: 'z', end: T, done: true }] })), [T + 1, T + 2]);
+  assert.deepEqual(ids(raw({ at: T, shared: true })), []); assert.deepEqual(ids(raw({ at: T, shared: true, ring: 'no' })), []);
+  assert.deepEqual(ids(raw({ at: T, shared: true, ring: 'yes' })), [T]);
+});
+test('alarms: OK on one device counts on the others, a new time rings again', () => {
+  const base = raw({ at: T }), a = edit(base, T + 5, (i) => { i.ack = T; });
+  let m = S.keepRang(S.merge(doc(base), doc(a), T + 6).items.a, base); assert.deepEqual(S.due({ m }, T + 6), []);
+  m = S.merge(doc(a), doc(edit(base, T + 7, (i) => { i.at = T + 50; })), T + 8).items.a; assert.equal(S.due({ m }, T + 60).length, 1);
+});
+test('alarms: one that arrives after its time is shown, what v1.3 finished with is not', () => {
   const m = S.merge(doc(raw({ at: T })), doc(), T).items.a;
-  assert.equal(S.keepRang(S.copy(m), raw({ at: T, rang: false }), T + 9).rang, false);
-  assert.equal(S.keepRang(S.copy(m), null, T + 9).rang, true);
-  assert.equal(S.keepRang(S.copy(m), null, T - 9).rang, false);
+  assert.equal(S.due({ m: S.keepRang(S.copy(m), null) }, T + 9).length, 1);
+  const old = S.answered(raw({ at: T, rang: true }), T + 9); assert.equal(old.ack, T);
+  assert.deepEqual(S.due({ m: S.keepRang(S.merge(doc(old), doc(), T + 9).items.a, null) }, T + 9), []);
+});
+test('OK on an alarm does not bring back a deleted note, and is not in the family file', () => {
+  const a = edit(raw({ at: T }), T + 9, (i) => { i.ack = T; i.ring = 'yes'; });
+  assert.deepEqual(S.merge({ items: {}, deleted: { a: T + 5 } }, doc(a), T + 10).items, {});
+  assert.ok(!/ack|ring/.test(JSON.stringify(S.toFile(doc(a), 'family'))));
+  assert.deepEqual(S.viewOf(a), { m: { ack: T + 9, ring: T + 9 }, ack: T, ring: 'yes' });
 });
 test('devices that edit at random always end up alike', () => {
   let seed = 7; const r = (n) => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
@@ -92,4 +115,28 @@ test('devices that edit at random always end up alike', () => {
     assert.equal(text(S.merge(one, one, now)), text(one));
     for (const d of dev) assert.equal(text(S.merge(d, one, now)), text(one));
   }
+});
+
+const REF = { ts: T, driveId: 'd', id: 'f' };
+test('the family file says nothing about how a person sees a note', () => {
+  const it = edit(raw(), T + 5, (i) => { i.hidden = true; i.collapsed = true; i.order = 3; i.title = 'New'; });
+  it.shared = true; it.by = { id: 'x', name: 'Me' };
+  const f = S.toFile(doc(it), 'family'), t = JSON.stringify(f);
+  assert.ok(!/hidden|collapsed|order|shared/.test(t), t); assert.deepEqual(f.items[0].by, { id: 'x', name: 'Me' });
+  assert.equal(JSON.stringify(S.toFile(S.merge(S.fromFile(f, 'family'), S.fromFile(f, 'family'), T + 6), 'family')), t);
+});
+test('without a family folder the personal file is the same as in v1.3', () => {
+  const f = S.toFile({ ...doc(raw()), views: { a: { hidden: true, m: {} } }, family: null });
+  assert.equal(f.schema, 1); assert.deepEqual(Object.keys(f), ['app', 'kind', 'schema', 'items', 'deleted']);
+});
+test('views and the family folder are merged, the newest wins per field', () => {
+  const a = { ...doc(), family: REF, views: { q: { hidden: true, order: 1, m: { hidden: T + 5, order: T + 1 } } } };
+  const b = { ...doc(), family: { ts: T + 1, none: true }, views: { q: { order: 2, m: { hidden: T + 2, order: T + 3 } } } };
+  const x = S.merge(a, b, T + 9), y = S.merge(b, a, T + 9);
+  assert.deepEqual(x.views.q, { m: { hidden: T + 5, order: T + 3 }, hidden: true, order: 2 }); assert.equal(x.family.none, true);
+  assert.equal(text(x), text(y)); assert.equal(text(S.fromFile(JSON.parse(text(x)))), text(x));
+});
+test('a folder reference with strange characters is refused', () => {
+  for (const id of ['../x', 'a/b', '', 'a b', 5]) assert.equal(S.cleanRef({ ts: 1, driveId: 'd', id }), null);
+  assert.deepEqual(S.cleanRef({ ts: 1, driveId: 'b!aB-_9', id: 'ABC!123' }), { ts: 1, driveId: 'b!aB-_9', id: 'ABC!123' });
 });
