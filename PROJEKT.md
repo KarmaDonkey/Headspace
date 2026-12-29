@@ -13,13 +13,14 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.0 (family-app basics), published 2026-12-29:** manifest,
   service worker, version line, "← Familjeappar" link, storage keys with the app's name.
   Icon: a head with a check mark, chosen by the user. Do not change it unless asked.
+- **v1.1 (export and import), published 2026-12-29.** "Backup" at
+  the bottom of the page. The artifact has a "Copy all notes" button since 2026-12-29.
 - **Ask before building each step, and before every publish to `main`.**
 
 ## Plan (approved step by step)
 
 1. v1.0 Basics (see Status)
-2. v1.1 Export and import (JSON file or pasted text). Import adds, never overwrites. The
-   artifact also needs an export button; it has none.
+2. v1.1 Export and import (see Status and "Backup format")
 3. v1.2 OneDrive for each person: `FamilyApps/Headspace Personal`. Needs the redirect address
    `https://karmadonkey.github.io/Headspace/` in Ledger's app registration (the user adds it).
 4. v1.3 Family folder `FamilyApps/Headspace` in the user's OneDrive, invitation, share per note
@@ -56,6 +57,13 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - `manifest.json`, `icons/` (32, 180, 192, 512 px)
 - `localStorage`: `headspace.data.v1` and `headspace.ui.*.v1`. Data from the first version
   (`minnet`, `order`, `dateOrder`, `theme`) is copied once and the old keys are left alone.
+
+## Backup format
+
+`{"app":"headspace","schema":1,"exported":"<ISO time>","items":[...]}`, the same from the app and
+the artifact. Import adds items whose id is missing and never overwrites. Alarms and timers that
+have already passed do not ring again. Damaged items are cleaned or skipped. Never include the
+Claude key.
 
 ## Features today
 
