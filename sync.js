@@ -48,12 +48,17 @@
     const used = new Set([...it.steps, ...it.log].map((x) => x.id).filter(goodId));
     const name = (prefix, s) => { let n = 0, id; do id = prefix + hash(s) + 'n' + n++; while (used.has(id)); used.add(id); return id; };
     let p = -1;
-    for (const s of it.steps) {
+    it.steps.forEach((s, i) => {
       if (!goodId(s.id)) s.id = name('s', s.t);
-      if (!Number.isFinite(s.p)) s.p = p + 1;
+      if (!Number.isFinite(s.p)) {
+        // A step put between two others gets a place between theirs, close to the one above:
+        // then many steps written one after the other also fit.
+        const next = it.steps.slice(i + 1).find((x) => Number.isFinite(x.p));
+        s.p = !next ? p + 1 : !i ? next.p - 1 : it.steps[i - 1].p + (next.p - it.steps[i - 1].p) / 8;
+      }
       p = Math.max(p, s.p);
       s.m = s.m || {};
-    }
+    });
     for (const e of it.log) if (!goodId(e.id)) e.id = name('e', e.ts + (e.note ? 'n' : 'l') + e.text);
   }
 
