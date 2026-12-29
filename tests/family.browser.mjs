@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // The parts do not depend on each other and run at the same time. One alone: PART=alarms node tests/family.browser.mjs
 const PART = process.env.PART;
 if (!PART) {
-  const codes = await Promise.all(['alarms', 'sharing', 'claude'].map((part) => new Promise((done) => {
+  const codes = await Promise.all(['alarms', 'sharing', 'claude', 'list'].map((part) => new Promise((done) => {
     let out = ''; const p = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, PART: part } });
     p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (c) => { console.log('== ' + part + '\n' + out.trim()); done(c); });
   })));
@@ -179,6 +179,22 @@ try {
   await phone.reload(); await open(phone); await phone.click('#ok'); await settle(phone); await phone.reload(); await phone.waitForTimeout(5200); assert.equal(await isOpen(phone), false);
   await pad.reload(); await settle(pad); await pad.waitForTimeout(1500); assert.equal(await isOpen(pad), false); ok('alarms that came while the app was closed: one silent message, until OK on any device');
 
+  }
+  if (PART === 'list') {
+  const T = (p, title) => p.evaluate((t) => Object.values(items).find((i) => i.title === t).steps.map((s) => (s.done ? 'x ' : '') + s.t), title), row = (n) => card(phone, 'List').locator('.step .live').nth(n), k = phone.keyboard;
+  await note(phone, 'List', 'one\nthree'); await row(0).click(); await k.press('End'); await k.press('Enter'); await k.type('two'); assert.deepEqual(await T(phone, 'List'), ['one', 'three']);
+  await k.press('Enter'); assert.deepEqual(await T(phone, 'List'), ['one', 'two', 'three']); await k.type('two and a half 15 min'); await k.press('Enter'); await k.press('Enter');
+  assert.equal(await phone.evaluate(() => document.activeElement === document.body), true); await phone.waitForTimeout(500); assert.equal(await card(phone, 'List').locator('.step').count(), 4);
+  assert.deepEqual(await T(phone, 'List'), ['one', 'two', 'two and a half 15 min', 'three']); assert.equal(await card(phone, 'List').locator('button', { hasText: 'Start 15 min' }).count(), 1); ok('Enter gives a new step below; Enter on an empty one ends the list');
+  await settle(phone); await settle(pad); assert.deepEqual(await T(pad, 'List'), ['one', 'two', 'two and a half 15 min', 'three']); ok('the same order on the other device');
+  await card(phone, 'List').locator('input[type=checkbox]').nth(2).check(); await row(2).click(); await k.press('Home'); for (let i = 0; i < 3; i++) await k.press('ArrowRight'); await k.press('Enter'); await k.type('B: ');
+  await phone.locator('h1').first().click(); await phone.waitForTimeout(500); assert.deepEqual(await T(phone, 'List'), ['one', 'two', 'x two', 'x B: and a half 15 min', 'three']); ok('Enter in the middle splits the step');
+  await row(4).click(); await k.press('End'); await k.press('Enter'); await k.press('Backspace'); await k.type('!'); await phone.locator('h1').first().click(); await phone.waitForTimeout(500); assert.equal((await T(phone, 'List')).at(-1), 'three!'); assert.equal((await T(phone, 'List')).length, 5);
+  await row(1).click(); await k.press('End'); for (let i = 0; i < 4; i++) await k.press('Backspace'); await k.type('+'); await phone.locator('h1').first().click(); await phone.waitForTimeout(500); assert.deepEqual((await T(phone, 'List')).slice(0, 2), ['one+', 'x two']); ok('backspace on an empty step removes it');
+  await row(0).click(); await k.press('Home'); await k.press('Enter'); await k.type('zero'); if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/list.png' }); await phone.locator('h1').first().click(); await phone.waitForTimeout(500); assert.deepEqual((await T(phone, 'List')).slice(0, 2), ['zero', 'one+']);
+  await row(0).click(); await k.press('End'); await k.press('Enter'); await row(4).click(); await phone.waitForTimeout(500); assert.equal(await card(phone, 'List').locator('.step').count(), 5); await phone.locator('h1').first().click(); await phone.waitForTimeout(500); ok('Enter at the start gives a step above; an empty row is never saved');
+  await card(phone, 'List').locator('button.edit').click(); const area = (n) => phone.locator('.editing textarea').nth(n); await area(1).click(); await k.press('End'); await k.press('Enter'); await k.type('new'); await k.press('Enter'); await k.press('Backspace'); await k.type('er'); await k.press('Home'); await k.press('Enter'); await k.type('up');
+  await phone.locator('.editing button', { hasText: 'Save changes' }).click(); assert.deepEqual((await T(phone, 'List')).slice(0, 4), ['zero', 'one+', 'up', 'newer']); await settle(phone); await settle(pad); assert.deepEqual(await T(pad, 'List'), await T(phone, 'List')); ok('the same in Edit');
   }
   if (PART === 'sharing') {
   await card(kid, 'Dinner').locator('button.fold').click(); await settle(kid);

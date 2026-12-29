@@ -37,7 +37,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.3 (Settings page), published 2026-12-29.** A cogwheel replaces the theme button. Settings holds appearance, OneDrive, backup and About. The archive stays at
   the bottom of the main page (user's decision).
 - **v1.4 (family folder and new alarms), published 2026-12-29.** Not yet confirmed by the user.
-- **v1.5 (Claude sorting, History, alarm pause), published 2026-12-29.** Not yet confirmed by the user.
+- **v1.5 (Claude sorting, History, alarm pause), published 2026-12-29.** The user: "Allt ser bra ut".
+- **v1.6 (steps as a bullet list) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.**
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
 
@@ -51,7 +52,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
    (see "Family folder")
 6. v1.5 Claude sorting of text and photos (see "Claude"), and History with only "Created" and
    "Last modified"
-7. Later: a tile in Familjeappar
+7. A tile in Familjeappar: published 2026-12-29 (Familjeappar v1.7)
+8. v1.6 Steps as a normal bullet list: Enter gives a new step (see Features)
 
 ## Decisions (2026-12-29)
 
@@ -160,6 +162,10 @@ Claude key.
 ## Features today
 
 - Paste, dictate (keyboard mic) or photograph notes; Claude sorts them into items
+- Steps are written like a bullet list, on the card and in Edit: Enter gives a new step below (in the
+  middle of the text it splits the step, at the start it gives an empty one above), Enter on an empty
+  step ends the list, backspace on an empty step removes it. A step put between two others gets a
+  place number (`p`) between theirs, so the order is the same on every device.
 - Steps with timers, alarms, simple notes, phone numbers. History shows when a note was created and
   last modified (old detailed lines are still in the data, but not shown, and no new ones are written)
 - Tap text to edit; Edit mode for structure

@@ -152,3 +152,10 @@ test('last modified: changes to the note count, how it is seen does not', () => 
   assert.equal(S.modified(edit(a, T + 9, (i) => { i.hidden = true; i.order = 4; i.ack = T; })), T + 5);
   assert.equal(S.modified(edit(a, T + 9, (i) => { i.steps.pop(); })), T + 9);
 });
+test('steps put in the middle keep their place on every device', () => {
+  let a = raw(); S.stamp(null, a, T); a.steps = []; S.stamp(null, a, T);
+  const put = (n, t) => { const b = S.copy(a); b.steps.splice(n, 0, { t, done: false, min: 0, end: 0, rang: false }); S.stamp(a, b, T + 1); a = b; };
+  put(0, 'first'); put(1, 'last'); for (let i = 1; i <= 100; i++) put(i, 'n' + i); put(0, 'top');
+  const want = ['top', 'first', ...Array.from({ length: 100 }, (_, i) => 'n' + (i + 1)), 'last'];
+  const f = S.toFile({ items: { [a.id]: a }, deleted: {} }); assert.deepEqual(f.items[0].steps.map((s) => s.t), want);
+});

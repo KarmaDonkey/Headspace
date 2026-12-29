@@ -46,7 +46,7 @@ header h1{line-height:36px}header .dim{line-height:20px}
 details#add>summary{color:var(--acc);margin:0 -18px;padding:0 18px}
 #sheet>#add{margin-top:0}
 .head b{flex:1}
-.live{outline:0;cursor:text;overflow-wrap:anywhere;min-width:40px}.live:focus{box-shadow:inset 0 -2px var(--acc)}.head b.live{font-weight:700;font-size:18px}
+.step .live{min-height:32px}.live{outline:0;cursor:text;overflow-wrap:anywhere;min-width:40px}.live:focus{box-shadow:inset 0 -2px var(--acc)}.head b.live{font-weight:700;font-size:18px}
 .head b.live{font-weight:800}
 .card button,.card button.primary,#list .card button{background:transparent;color:var(--acc);font-weight:600}
 #list .editing>input:first-child{display:block;width:calc(100% + 36px);margin:0 -18px;padding:0 18px;height:32px;line-height:32px;background:#e6dcfb;font-weight:800;font-size:18px}
@@ -179,9 +179,10 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 <script src="sync.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.5';
+const APP_VERSION='1.6';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.6','29 Dec 2026',['Steps work like a normal bullet list: tap a step, write, and press Enter for a new one below. Enter on an empty step ends the list, and backspace on an empty step removes it.']],
  ['1.5','29 Dec 2026',['Claude sorts text and photos into notes: Add, then Sort it for me or From photo. It uses the Claude key you already have in Abroad, and you can let the family use it too.','History shows only when a note was created and last modified.','10 seconds between the beeps of an alarm instead of 30.']],
  ['1.4','29 Dec 2026',['Family folder: share one note at a time with the family. Start it under Settings, Family.','Notes are private until you share them. You choose for each shared note if its alarm may sound for you.','Alarms sound like a kitchen machine: a few beeps four times, then quiet. The message stays until you tap OK, also if the alarm came while the app was closed.','OK on one of your devices also stops the alarm on your others.','Order, collapsed and hidden are still your own, also for shared notes.']],
  ['1.3','29 Dec 2026',['Settings page behind the cogwheel: appearance, OneDrive and backup.','Appearance can follow the phone, or always be light or dark.','This page, with what is new in each version.']],
@@ -242,8 +243,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||a&&a.isCont
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v)));
   for(const n of phones(it)){const r=el('div','step'),a=el('a','call','📞 Call '+n),k=el('button','','Copy');a.href='tel:'+n.replace(/[^+\d]/g,'');r.append(el('span'));r.firstChild.append(a);
    k.onclick=()=>navigator.clipboard.writeText(n).then(()=>k.textContent='Copied',()=>k.textContent=n);r.append(k);c.append(r)}
-  it.steps.forEach((s,n)=>{const r=el('div','step'+(s.done?' done':'')),b=el('input');b.type='checkbox';b.checked=s.done;
-   b.onchange=()=>{s.done=b.checked;s.end=0;if(it.steps.every(q=>q.done))it.rang=true;save(it)};b.setAttribute('aria-label',s.t);r.append(b,live('span','',s.t,'Step',(v,old)=>setStep(it.id,n,v,old)));
+  it.steps.forEach(s=>{const r=stepRow(it.id,s);
    if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+(s.min>=60?String(+(s.min/60).toFixed(2))+' h':s.min+' min'));
     if(s.end)t.dataset.end=s.end;t.onclick=e=>{e.preventDefault();s.end=s.end?0:Date.now()+s.min*60000;s.rang=false;if(s.end&&it.shared)it.ring='yes';save(it)};r.append(t)}
    c.append(r)});
@@ -266,13 +266,43 @@ const editing={};
 const hhmm=ts=>{if(!ts)return'';const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 function startEdit(it){editing[it.id]={title:it.title,time:hhmm(it.at),note:it.note||'',steps:it.steps.map((s,i)=>({i,t:s.t})),
  notes:(it.log||[]).filter(e=>e.note).map(e=>({ts:e.ts,was:e.text,text:e.text}))};render()}
+// One step on a card. Without s it is a new, empty row, which is saved only when something is written in it.
+function stepRow(id,s){const r=el('div','step'+(s&&s.done?' done':'')),b=el('input'),find=()=>items[id]&&items[id].steps.find(q=>q.id===r.dataset.sid);b.type='checkbox';if(s){r.dataset.sid=s.id;b.checked=s.done}
+ const e=live('span','',s?s.t:'','Step',v=>{const it=items[id];if(!it)return;if(r.dataset.sid)setStep(id,r.dataset.sid,v);else if(v)putStep(r,it,v);
+  const now=find(),t=r.querySelector('button');if(t&&!(now&&now.min))t.remove()});
+ b.setAttribute('aria-label',s?s.t:'Step');
+ b.onchange=()=>{e.blur();const it=items[id],q=find();if(!q){b.checked=false;return}q.done=b.checked;q.end=0;if(it.steps.every(x=>x.done))it.rang=true;save(it)};
+ e.addEventListener('blur',()=>setTimeout(()=>{if(!r.dataset.sid&&document.activeElement!==e)r.remove()},300));
+ e.onkeydown=k=>{if(k.isComposing)return;const text=e.textContent;
+  if(k.key==='Escape'){const q=find();e.textContent=q?q.t:'';e.blur()}
+  else if(k.key==='Backspace'&&!text.trim()){const up=r.previousElementSibling&&r.previousElementSibling.querySelector('.live');if(!up||!r.previousElementSibling.classList.contains('step'))return;
+   k.preventDefault();caret(up,true);r.remove()}
+  else if(k.key==='Enter'){k.preventDefault();if(k.repeat)return;if(!text.trim()){e.blur();return}
+   const g=getSelection(),at=g.rangeCount?g.getRangeAt(0):null,x=document.createRange();let l=text,rest='';
+   if(at&&e.contains(at.startContainer)&&e.contains(at.endContainer)){x.selectNodeContents(e);x.setEnd(at.startContainer,at.startOffset);l=x.toString();x.selectNodeContents(e);x.setStart(at.endContainer,at.endOffset);rest=x.toString().trim()}
+   if(!l.trim()){if(at&&!at.collapsed)e.textContent=rest;const above=stepRow(id);r.before(above);caret(above.querySelector('.live'));return}
+   const below=stepRow(id);if(!r.dataset.sid)putStep(r,items[id],l.trim());r.after(below);
+   if(rest){const q=find();putStep(below,items[id],rest,q&&q.done);below.querySelector('.live').textContent=rest;below.querySelector('input').checked=!!(q&&q.done);below.classList.toggle('done',!!(q&&q.done));e.textContent=l.trim()}
+   caret(below.querySelector('.live'))}};
+ r.append(b,e);return r}
+// Saves the text of a new row as a step, in the place where the row stands.
+function putStep(r,it,t,done){if(!it)return;const s=step(t);s.done=!!done;let n=0;
+ for(let p=r.previousElementSibling;p;p=p.previousElementSibling){const i=p.dataset.sid?it.steps.findIndex(q=>q.id===p.dataset.sid):-1;if(i>=0){n=i+1;break}}
+ it.steps.splice(n,0,s);save(it);r.dataset.sid=s.id}
+function caret(e,end){e.focus();if('value'in e){const n=end?e.value.length:0;e.setSelectionRange(n,n);return}const g=getSelection();g.selectAllChildren(e);if(end)g.collapseToEnd();else g.collapseToStart()}
 function field(tag,key,obj,prop,label){const f=el(tag);f.value=obj[prop];f.dataset.draft=key;f.setAttribute('aria-label',label);f.placeholder=label;f.oninput=()=>{obj[prop]=f.value;grow(f)};if(tag==='textarea'){f.rows=1;f.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();f.blur()}}}return f}
 function grow(f){if(f.tagName==='TEXTAREA'){f.style.height='32px';f.style.height=f.scrollHeight+'px'}}
 function editor(it){const d=editing[it.id],c=el('div','card editing'),line=(f,onX)=>{const r=el('div','row'),x=el('button','x','✕');x.setAttribute('aria-label','Remove');x.onclick=()=>{onX();render()};r.append(f,x);return r};
  c.append(field('input',it.id+'-title',d,'title','Title'));
  const tl=el('div','row'),tm=field('input',it.id+'-time',d,'time','Reminder time');tm.type='time';tl.append(el('span','dim','Reminder'),tm);c.append(tl);
- d.steps.forEach((st,n)=>c.append(line(field('textarea',it.id+'-s'+n,st,'t','Step'),()=>d.steps.splice(n,1))));
- const more=el('button','','+ Add step');more.onclick=()=>{d.steps.push({i:-1,t:''});render();const f=document.querySelector('[data-draft="'+it.id+'-s'+(d.steps.length-1)+'"]');if(f)f.focus()};c.append(more);
+ const go=(n,end)=>{render();const f=document.querySelector('[data-draft="'+it.id+'-s'+n+'"]');if(f)caret(f,end)};
+ d.steps.forEach((st,n)=>{const f=field('textarea',it.id+'-s'+n,st,'t','Step');c.append(line(f,()=>d.steps.splice(n,1)));
+  f.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Backspace'&&!f.value.trim()&&n){e.preventDefault();d.steps.splice(n,1);go(n-1,true)}
+   else if(e.key==='Enter'){e.preventDefault();if(e.repeat)return;if(!f.value.trim()){f.blur();return}
+    const l=f.value.slice(0,f.selectionStart).trim(),rest=f.value.slice(f.selectionEnd).trim(),old=it.steps[st.i];
+    if(!l){st.t=rest;d.steps.splice(n,0,{i:-1,t:''});go(n);return}
+    st.t=l;d.steps.splice(n+1,0,{i:-1,t:rest,done:!!rest&&!!(old?old.done:st.done)});go(n+1)}}});
+ const more=el('button','','+ Add step');more.onclick=()=>{d.steps.push({i:-1,t:''});go(d.steps.length-1)};c.append(more);
  if(it.note)c.append(field('textarea',it.id+'-text',d,'note','Text'));
  d.notes.forEach((nt,n)=>c.append(line(field('input',it.id+'-n'+n,nt,'text','Note'),()=>d.notes.splice(n,1))));
  if(famOn()&&(!it.shared||it.by&&it.by.id===myId())){const sh=el('button','',it.shared?'Make private':'Share with the family');
@@ -284,7 +314,7 @@ function applyEdit(id,d){delete editing[id];const it=items[id];if(!it){render();
  const title=d.title.trim()||it.title;if(title!==it.title){it.title=title}
  const steps=[];
  for(const st of d.steps){const t=st.t.trim();if(!t)continue;const old=it.steps[st.i];
-  if(!old){steps.push(step(t));continue}
+  if(!old){steps.push(Object.assign(step(t),{done:!!st.done}));continue}
   if(old.t!==t){const m=minutes(t);if(m!==old.min){old.min=m;old.end=0;old.rang=false}old.t=t}steps.push(old)}
  it.steps=steps;
  if(it.note&&d.note.trim()!==it.note){it.note=d.note.trim();}
@@ -303,8 +333,8 @@ function live(tag,cls,text,label,commit){const e=el(tag,(cls?cls+' ':'')+'live',
  e.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();e.blur()}else if(k.key==='Escape'){e.textContent=before;e.blur()}};
  e.onblur=()=>{if(tag==='b')e.removeAttribute('contenteditable');const v=e.innerText.replace(/\s*\n\s*/g,' ').trim();if(v!==before.trim()){quiet=true;try{commit(v,before)}finally{quiet=false}}clearTimeout(renderTimer);renderTimer=setTimeout(render,300)};return e}
 function setTitle(id,v){const it=items[id];if(!it||!v)return;it.title=v;save(it)}
-function setStep(id,n,v,old){const it=items[id],s=it&&it.steps[n];if(!s||s.t!==old)return;
- if(!v){it.steps.splice(n,1);}else{const m=minutes(v);if(m!==s.min){s.min=m;s.end=0;s.rang=false}s.t=v;}save(it)}
+function setStep(id,sid,v){const it=items[id],s=it&&it.steps.find(q=>q.id===sid);if(!s||s.t===v)return;
+ if(!v){it.steps.splice(it.steps.indexOf(s),1);}else{const m=minutes(v);if(m!==s.min){s.min=m;s.end=0;s.rang=false}s.t=v;}save(it)}
 function setNote(id,ts,v,old){const it=items[id],e=it&&(it.log||[]).find(q=>q.note&&q.ts===ts&&q.text===old);if(!e)return;
  if(!v){it.log.splice(it.log.indexOf(e),1);}else{e.text=v;}save(it)}
 // Alarms on a shared note are silent until this person says yes. What has already passed stays quiet.
