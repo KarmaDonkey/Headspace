@@ -4,11 +4,22 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+// The parts do not depend on each other and run at the same time. One alone: PART=alarms node tests/family.browser.mjs
+const PART = process.env.PART;
+if (!PART) {
+  const codes = await Promise.all(['alarms', 'sharing', 'claude'].map((part) => new Promise((done) => {
+    let out = ''; const p = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, PART: part } });
+    p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (c) => { console.log('== ' + part + '\n' + out.trim()); done(c); });
+  })));
+  process.exit(codes.some(Boolean) ? 1 : 0);
+}
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch (e) { pw = require(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/playwright'); }
 const { chromium, devices } = pw;
 const root = new URL('../', import.meta.url);
-const types = { html: 'text/html', js: 'text/javascript', json: 'application/json', png: 'image/png' };
+const types = { html: 'text/html', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json', png: 'image/png' };
 const server = createServer(async (q, r) => {
   const p = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html';
   try { const b = await readFile(new URL(p, root)); r.setHeader('content-type', types[p.split('.').pop()] || 'text/plain'); r.end(b); } catch (e) { r.statusCode = 404; r.end(); }
@@ -25,6 +36,7 @@ const may = (u, x) => { for (let y = x; y; y = nodes.get(y.parent)) if (y.drive 
 const show = (x) => ({ id: x.id, name: x.name, eTag: x.etag, webUrl: 'https://onedrive.live.com/' + x.id, parentReference: { driveId: x.drive }, createdBy: { user: { displayName: x.drive === 'DAD' ? 'Dad' : 'Kid' } }, ...(x.folder && { folder: {} }) });
 function graph(u, method, path, headers, body) {
   if (path === '/me') return [200, { id: 'id-' + u, displayName: u === 'DAD' ? 'Dad' : u === 'KID' ? 'Kid' : 'Outsider', mail: u.toLowerCase() + '@example.com' }];
+  if (path === '/me/drive/special/approot:/familjeappar.json:/content') { assert.equal(method, 'GET'); return u === 'DAD' ? [200, { claude: { apiKey: KEY } }] : [404, {}]; }
   let m;
   if ((m = path.match(/^\/shares\/u!([\w-]+)\/driveItem$/))) {
     const x = nodes.get(Buffer.from(m[1], 'base64url').toString().split('/').pop());
@@ -48,6 +60,7 @@ function graph(u, method, path, headers, body) {
   if (rest === '/content') return [200, at.body];
   return [200, show(at)];
 }
+const KEY = 'made-up-key-for-the-test-0001', asked = []; let answer = null;
 const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization, content-type, if-match, if-none-match, prefer', 'access-control-allow-methods': '*' };
 
 const browser = await chromium.launch(); const errors = [];
@@ -58,6 +71,12 @@ async function device(user) {
     const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
     const [status, b] = graph(user, q.method(), decodeURIComponent(q.url().slice('https://graph.microsoft.com/v1.0'.length)), q.headers(), q.postData());
     return r.fulfill({ status, headers: cors, contentType: 'application/json', body: typeof b === 'string' ? b : JSON.stringify(b) });
+  });
+  await c.route('https://api.anthropic.com/**', (r) => {
+    const q = r.request(), h = q.headers(), wide = { ...cors, 'access-control-allow-headers': h['access-control-request-headers'] || '*' };
+    if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: wide });
+    asked.push({ user, key: (h.authorization || '').replace('Bearer ', '') || h['x-api-key'], body: q.postDataJSON() }); const a = answer(asked.length);
+    return r.fulfill({ status: a.status || 200, headers: wide, json: a.error ? { type: 'error', error: a.error } : { id: 'm', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: a.stop || 'end_turn', content: a.items ? [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text: JSON.stringify({ items: a.items }) }] : [], usage: { input_tokens: 1, output_tokens: 1 } } });
   });
   await c.addInitScript((u) => { if (location.protocol === 'about:') return; if (!localStorage.getItem('headspace.onedrive.v1')) localStorage.setItem('headspace.onedrive.v1', JSON.stringify({ refreshToken: u })); }, user);
   c.setDefaultTimeout(6000); const p = await c.newPage(); p.on('pageerror', (e) => errors.push(user + ': ' + e.message));
@@ -127,7 +146,7 @@ try {
   await kid2.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dinner'); delete it.hidden; save(it); }); await settle(kid2); await settle(kid);
   assert.deepEqual(await titles(kid), ['Diary', 'Dinner']); ok('a new device joins by itself and gets the same view');
 
-  // Alarms
+  if (PART === 'alarms') {
   const alarm = (p, title, ms) => p.evaluate(([t, m]) => { const it = Object.values(items).find((i) => i.title === t); it.steps.forEach((s) => { s.done = false; }); it.at = Date.now() + m; it.rang = false; if (it.shared) it.ring = 'yes'; save(it); }, [title, ms]);
   const open = (p, yes = true) => p.waitForSelector('#alert', { state: yes ? 'visible' : 'hidden', timeout: 9000 });
   const isOpen = (p) => p.locator('#alert').isVisible();
@@ -151,8 +170,8 @@ try {
   await note(phone, 'Oven'); await phone.evaluate(() => { window.rounds = []; const real = play; window.play = (n) => { real(n); rounds.push([n, sounds.length]); }; });
   await alarm(phone, 'Oven', 900); await open(phone);
   for (let i = 0; i < 6; i++) { await phone.evaluate(() => { ringAt -= ROUND_MS; }); await phone.waitForTimeout(1100); }
-  assert.deepEqual(await phone.evaluate(() => rounds), [[0, 9], [1, 9], [2, 9], [3, 8]]); assert.equal(await isOpen(phone), true); assert.equal(await phone.evaluate(() => Math.round(ROUND_MS - 3500)), 30000);
-  await phone.click('#ok'); await settle(phone); await settle(pad); await open(pad, false); ok('four rounds of beeps with 30 seconds between, then quiet with the message left');
+  assert.deepEqual(await phone.evaluate(() => rounds), [[0, 9], [1, 9], [2, 9], [3, 8]]); assert.equal(await isOpen(phone), true); assert.equal(await phone.evaluate(() => Math.round(ROUND_MS - 3500)), 10000);
+  await phone.click('#ok'); await settle(phone); await settle(pad); await open(pad, false); ok('four rounds of beeps with 10 seconds between, then quiet with the message left');
 
   await alarm(phone, 'Oven', 1200); await phone.evaluate(() => { const it = make('Laundry', '', false); it.at = Date.now() + 1300; save(it); }); await phone.goto('about:blank'); await phone.waitForTimeout(2000); await phone.goto(base);
   await open(phone); assert.equal(await phone.evaluate(() => ringAt), 0); const text = await phone.innerText('#alertText'); assert.match(text, /\d\d:\d\d\s+Oven/); assert.match(text, /Laundry/);
@@ -160,6 +179,8 @@ try {
   await phone.reload(); await open(phone); await phone.click('#ok'); await settle(phone); await phone.reload(); await phone.waitForTimeout(5200); assert.equal(await isOpen(phone), false);
   await pad.reload(); await settle(pad); await pad.waitForTimeout(1500); assert.equal(await isOpen(pad), false); ok('alarms that came while the app was closed: one silent message, until OK on any device');
 
+  }
+  if (PART === 'sharing') {
   await card(kid, 'Dinner').locator('button.fold').click(); await settle(kid);
   await card(kid, 'Dinner').locator('button.edit').click(); assert.equal(await kid.locator('.editing button', { hasText: 'Make private' }).count(), 0); await kid.locator('.editing button', { hasText: 'Cancel' }).click();
   broken = true; await note(kid, 'Private while broken'); await settle(kid);
@@ -173,9 +194,38 @@ try {
   await settle(phone); await settle(kid); await settle(phone); await settle(pad);
   assert.ok(!file('DAD', 'headspace-family.json').includes('very private')); assert.ok((await titles(pad)).includes('Secret')); assert.ok(!(await kid.evaluate(() => JSON.stringify(items))).includes('very private')); ok('make private: what is written afterwards never reaches the family');
 
+  }
+  if (PART === 'claude') {
+  await card(phone, 'Dinner').waitFor(); await note(phone, 'Oven', 'very private');
+  await phone.reload(); await settle(phone); await phone.evaluate(() => { document.getElementById('add').open = true; });
+  await kid.evaluate(() => { document.getElementById('add').open = true; }); assert.equal(await kid.locator('#sort').isVisible(), false);
+  answer = (n) => n === 1 ? { stop: 'schema_enforcement_failed' } : { items: [{ title: 'Ring tandläkaren', steps: ['Boka tid', 'Vila 15 min'], note: '08-123 45 67', date: null, time: '09:30' }, { title: ' ', steps: [], note: '', date: null, time: null }] };
+  await phone.fill('#dump', 'ring tandläkaren halv tio 08-123 45 67'); await phone.click('#sort'); await phone.waitForFunction(() => /^Added 1/.test(document.getElementById('msg').textContent)).catch(async (e) => { throw new Error(await phone.textContent('#msg') + ' ' + JSON.stringify(asked.map((a) => a.body && a.body.model)) + errors); });
+  assert.equal(asked.length, 2); assert.equal(asked[1].key, KEY); const sent = JSON.stringify(asked[1].body); assert.equal(asked[1].body.model, 'claude-opus-5-6'); assert.ok(sent.includes('halv tio')); assert.ok(!/Dinner|very private|Oven/.test(sent));
+  assert.deepEqual(await phone.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Ring tandläkaren'); return [it.steps.map((s) => s.min), new Date(it.at).getHours(), !!it.shared, document.getElementById('dump').value]; }), [[0, 15], 9, false, '']);
+  if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/sorted.png' });
+  await phone.click('#undo'); assert.ok(!(await titles(phone)).includes('Ring tandläkaren')); ok('Claude sorts text; only that text is sent; Undo works');
+  answer = () => ({ items: [{ title: 'From the photo', steps: [], note: 'x', date: null, time: null }] });
+  await phone.setInputFiles('#file', { name: 'a.png', mimeType: 'image/png', buffer: await kid.screenshot() }); await phone.waitForFunction(() => Object.values(items).some((i) => i.title === 'From the photo'));
+  const pic = asked.at(-1).body.messages[0].content[0]; assert.equal(pic.source.media_type, 'image/jpeg'); assert.ok(Math.max(...await phone.evaluate(async (d) => { const b = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + d)).blob()); return [b.width, b.height]; }, pic.source.data)) <= 2000);
+  answer = () => ({ status: 401, error: { type: 'authentication_error', message: 'no' } }); await phone.fill('#dump', 'keep me'); await phone.click('#sort'); await phone.waitForFunction(() => /not accepted/.test(document.getElementById('msg').textContent)); assert.equal(await phone.inputValue('#dump'), 'keep me'); await phone.fill('#dump', '');
+  ok('Claude reads a photo, made smaller; an error keeps the text');
+  await phone.click('#gear'); if (process.env.SHOTS) await phone.locator('#claude').screenshot({ path: process.env.SHOTS + '/claude.png' });
+  await phone.click('#claudeShare'); await settle(phone); await settle(kid); assert.ok(file('DAD', 'headspace-family.json').includes(KEY)); assert.ok(!file('DAD', 'headspace-personal.json').includes(KEY));
+  assert.ok(!(await phone.evaluate(() => exportText())).includes(KEY)); assert.equal(await kid.locator('#sort').isVisible(), true);
+  answer = () => ({ items: [{ title: 'Sorted by kid', steps: [], note: '', date: null, time: null }] }); await kid.fill('#dump', 'x y'); await kid.click('#sort'); await kid.waitForFunction(() => Object.values(items).some((i) => i.title === 'Sorted by kid')); assert.equal(asked.at(-1).key, KEY); assert.equal(asked.at(-1).user, 'KID');
+  await kid.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Sorted by kid'); remove(it.id); }); await settle(kid); assert.equal(await kid.evaluate(() => ownKey), '');
+  await phone.click('#claudeShare'); await settle(phone); await settle(kid); assert.ok(!file('DAD', 'headspace-family.json').includes(KEY)); assert.equal(await kid.locator('#sort').isVisible(), false); await phone.click('#settingsDone');
+  ok('the key can be shared with the family and taken back; never in exports or the personal file');
+
+  const hist = card(phone, 'Dinner').locator('details'); await hist.locator('summary').click(); assert.match(await hist.innerText(), /^\s*History\s+Created [^\n]+\s+Last modified [^\n]+\s*$/); ok('History shows only created and last modified');
+  }
+  if (PART === 'sharing') {
+
   await phone.reload(); await settle(phone); assert.ok((await titles(phone)).includes('Dinner'));
   await kid.click('#gear'); await kid.click('#famLeave'); await kid.waitForFunction(() => !famOn()); await settle(kid); await settle(kid2); await settle(kid2); await settle(phone);
   for (const p of [kid, kid2]) assert.deepEqual(await titles(p), ['Diary', 'Private while broken']);
   assert.ok((await titles(phone)).includes('Dinner')); assert.ok(file('DAD', 'headspace-family.json').includes('Dinner')); ok('leave: shared notes go from all of that person\'s devices, and stay for the others');
+  }
   assert.deepEqual(errors, []); console.log('all passed');
 } finally { await browser.close(); server.close(); }

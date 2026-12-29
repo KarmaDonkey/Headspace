@@ -160,6 +160,15 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
     return { etag: (await res.json().catch(() => ({}))).eTag || null };
   }
 
+  // What all family apps share, in the app registration's own folder in the person's OneDrive.
+  // Abroad writes the Claude key there. Headspace only reads. '' when there is no key.
+  async function claudeKey() {
+    const res = await graph('/me/drive/special/approot:/familjeappar.json:/content', {}, [404]);
+    if (res.status === 404) return '';
+    const f = await res.json().catch(() => { throw fail('bad_reply'); });
+    return (f && f.claude && typeof f.claude.apiKey === 'string' && f.claude.apiKey.trim()) || '';
+  }
+
   // ---- The family folder ----
   // Only the invited Microsoft account gets in: the link itself opens nothing.
   // Returns an address the invited person can open the folder with, if there is one.
@@ -196,7 +205,7 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
     save();
   }
 
-  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, invite, openInvite, signOut };
+  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, claudeKey, invite, openInvite, signOut };
 }
 
 export function errorText(e) {

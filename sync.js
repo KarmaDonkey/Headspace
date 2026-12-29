@@ -196,10 +196,22 @@
     if (v.none === true) return { ts: v.ts, none: true };
     return REF.test(str(v.driveId)) && REF.test(str(v.id)) ? { ts: v.ts, driveId: v.driveId, id: v.id } : null;
   }
-  function newestRef(a, b) {
+  // The Claude key that someone lets the family use: { ts, by, key }, or { ts, none } when turned off.
+  function cleanClaude(v) {
+    if (!v || typeof v !== 'object' || !(num(v.ts) > 0)) return null;
+    if (v.none === true) return { ts: v.ts, none: true };
+    return /^[\w-]{20,300}$/.test(str(v.key)) ? { ts: v.ts, by: str(v.by).slice(0, 100), key: v.key } : null;
+  }
+  function newest(a, b, tidy) {
     if (!a || !b) return a || b || null;
     if (a.ts !== b.ts) return a.ts > b.ts ? a : b;
-    return text(cleanRef(a)) >= text(cleanRef(b)) ? a : b;
+    return text(tidy(a)) >= text(tidy(b)) ? a : b;
+  }
+  // When the note itself was last changed. How someone sees it does not count.
+  function modified(it) {
+    const own = Object.entries(it.m || {}).filter(([k]) => k !== 'born' && !VIEW.includes(k)).map(([, v]) => v);
+    const log = (it.log || []).filter((e) => e.note || !/^(Hidden|Shown again)$/.test(e.text)).map((e) => Math.max(e.ts || 0, e.u || 0));
+    return Math.max(it.created || 0, ...own, ...Object.values(it.gone || {}), ...it.steps.map(latestStep), ...log);
   }
 
   // a and b: { items: {id: item}, deleted: {id: time} }. Returns new objects.
@@ -214,14 +226,15 @@
       items[id] = copy(plain(it));
       if (it.by) items[id].by = copy(it.by);
     }
-    return { items, deleted, views: mergeViews(a.views, b.views), family: newestRef(a.family, b.family) };
+    return { items, deleted, views: mergeViews(a.views, b.views), family: newest(a.family, b.family, cleanRef), claude: newest(a.claude, b.claude, cleanClaude) };
   }
 
-  // Schema 2 of the personal file is used only by those who have a family folder.
+  // Schema 2: the personal file of someone with a family folder, or a family file with a shared Claude key.
   function toFile(doc, kind = 'personal') {
-    const fam = kind === 'family', ref = fam ? null : cleanRef(doc.family);
-    const out = { app: 'headspace', kind, schema: ref ? 2 : 1, items: Object.keys(doc.items).sort().map((id) => plain(doc.items[id], fam)), deleted: join(doc.deleted) };
+    const fam = kind === 'family', ref = fam ? null : cleanRef(doc.family), claude = fam ? cleanClaude(doc.claude) : null;
+    const out = { app: 'headspace', kind, schema: ref || claude ? 2 : 1, items: Object.keys(doc.items).sort().map((id) => plain(doc.items[id], fam)), deleted: join(doc.deleted) };
     if (ref) { out.views = mergeViews(doc.views); out.family = ref; }
+    if (claude) out.claude = claude;
     return out;
   }
   const same = (a, b, kind) => text(toFile(a, kind)) === text(toFile(b, kind));
@@ -230,7 +243,7 @@
   function fromFile(data, kind = 'personal') {
     const fail = (code) => { const e = new Error(code); e.code = code; throw e; };
     if (!data || data.app !== 'headspace' || data.kind !== kind || !Array.isArray(data.items)) fail('bad_file');
-    if (data.schema !== 1 && !(kind === 'personal' && data.schema === 2)) fail('newer_file');
+    if (data.schema !== 1 && data.schema !== 2) fail('newer_file');
     const items = {}, views = {};
     for (const p of data.items) {
       const it = clean(p);
@@ -238,10 +251,10 @@
       delete it.shared; if (kind === 'family') look(it, null); else delete it.by;
       items[it.id] = it;
     }
-    const family = data.schema === 2 ? cleanRef(data.family) : null;
-    if (data.schema === 2 && !family) fail('bad_file');
+    const two = data.schema === 2, family = two && kind === 'personal' ? cleanRef(data.family) : null, claude = two && kind === 'family' ? cleanClaude(data.claude) : null;
+    if (two && !family && !claude) fail('bad_file');
     if (family && data.views && typeof data.views === 'object') for (const [id, v] of Object.entries(data.views)) if (goodId(id) && v && typeof v === 'object') views[id] = viewOf(v);
-    return { items, deleted: stamps(data.deleted), views, family };
+    return { items, deleted: stamps(data.deleted), views, family, claude };
   }
 
   // Puts back what this device knows about its own alarms (rang: nothing more to show).
@@ -271,5 +284,5 @@
     return it;
   }
 
-  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef, due, answered };
+  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef, due, answered, modified, cleanClaude };
 })();
