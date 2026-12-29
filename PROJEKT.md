@@ -15,14 +15,16 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   Icon: a head with a check mark, chosen by the user. Do not change it unless asked.
 - **v1.1 (export and import), published 2026-12-29.** "Backup" at
   the bottom of the page. The artifact has a "Copy all notes" button since 2026-12-29.
+- **v1.2 (OneDrive for each person) is built on a branch, not published to `main` yet.** Tested
+  against a simulated OneDrive only; the real sign-in can only be tested on the live address.
+  The redirect address is added in Azure (user, 2026-12-29).
 - **Ask before building each step, and before every publish to `main`.**
 
 ## Plan (approved step by step)
 
 1. v1.0 Basics (see Status)
 2. v1.1 Export and import (see Status and "Backup format")
-3. v1.2 OneDrive for each person: `FamilyApps/Headspace Personal`. Needs the redirect address
-   `https://karmadonkey.github.io/Headspace/` in Ledger's app registration (the user adds it).
+3. v1.2 OneDrive for each person: `FamilyApps/Headspace Personal` (see "Sync")
 4. v1.3 Family folder `FamilyApps/Headspace` in the user's OneDrive, invitation, share per note
 5. v1.4 Claude sorting of text and photos
 6. Later: a tile in Familjeappar
@@ -54,6 +56,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - `index.html`: the whole app. `APP_VERSION` is shown at the bottom of the page.
 - `sw.js`: network first, saved copy offline. Raise `CACHE_NAME` together with `APP_VERSION`.
   It removes only caches starting with `headspace-`, because all family apps share one address.
+- `sync.js`: merge rules, no network. Tests: `node --test` (`tests/sync.test.mjs`).
+- `onedrive.js`: Microsoft sign-in and file access, from Abroad but without `sharedWithMe`.
 - `manifest.json`, `icons/` (32, 180, 192, 512 px)
 - `localStorage`: `headspace.data.v1` and `headspace.ui.*.v1`. Data from the first version
   (`minnet`, `order`, `dateOrder`, `theme`) is copied once and the old keys are left alone.
@@ -64,6 +68,18 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 the artifact. Import adds items whose id is missing and never overwrites. Alarms and timers that
 have already passed do not ring again. Damaged items are cleaned or skipped. Never include the
 Claude key.
+
+## Sync (v1.2)
+
+- File: `FamilyApps/Headspace Personal/headspace-personal.json` in the person's own OneDrive.
+  Everything is also kept on the device, so the app works offline.
+- Every field has its own time stamp (`m`), also inside steps. The newest change to a field wins.
+  Removed items, steps and notes leave a time stamp for 180 days (`deleted`, `gone`).
+- Writes use `If-Match` (or `If-None-Match: *` for a new file); on conflict: read, merge, write.
+- A file that cannot be read, or is from a newer version, is never written over.
+- Whether an alarm has rung stays on the device (`rang`), and is not in the file.
+- Notes are not swapped while someone is editing, dragging or pressing; sync waits.
+- Signing in with another Microsoft account than last time asks before adding the notes there.
 
 ## Features today
 
@@ -78,13 +94,10 @@ Claude key.
 
 ## Depends on Claude today
 
-- `db` and `user` capabilities: per-user storage (`localStorage` is a backup)
 - `sample` capability: sorting of text and photos
 
 ## For the standalone version
 
-- Replace the storage with OneDrive (per person, and shared where it makes sense), with
-  export/import so existing notes can move over from the artifact
 - Replace Claude sorting with a direct call using the key from `familjeappar.json`
 - Alarms only sound while the app is open
 - Gestures have mostly been tested in simulated touch, so test on a real iPhone

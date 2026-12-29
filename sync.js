@@ -1,0 +1,189 @@
+/*
+  Headspace merge rules. No network and no page here, so they can be tested
+  with "node --test". Every field has its own clock (m: when it was last
+  changed), so changes made on two devices are combined field by field and
+  step by step. The newest change to the same field wins. Removed things leave
+  a time stamp for 180 days, so another device does not bring them back.
+*/
+(() => {
+  const FIELDS = ['title', 'note', 'at', 'archived', 'hidden', 'collapsed', 'order'];
+  const STEP_FIELDS = ['t', 'done', 'end'];
+  const KEEP = 180 * 864e5;
+  const ID = /^[a-z0-9]{1,40}$/i;
+  const goodId = (v) => typeof v === 'string' && ID.test(v) && !(v in {});
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const str = (v) => (typeof v === 'string' ? v : '');
+  const num = (v) => (Number.isFinite(v) && Math.abs(v) < 8.64e15 ? v : 0);
+  const objects = (v) => (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object');
+  const copy = (v) => JSON.parse(JSON.stringify(v));
+  const text = (v) => JSON.stringify(v) || '';
+  const byId = (list) => new Map(list.map((x) => [x.id, x]));
+  const order = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+
+  // The same old text gets the same id on every device.
+  function hash(s) {
+    let h = 0xcbf29ce484222325n;
+    for (const c of new TextEncoder().encode(s)) h = ((h ^ BigInt(c)) * 0x100000001b3n) & 0xffffffffffffffffn;
+    return h.toString(36);
+  }
+  function clocks(v, names) {
+    const out = {};
+    if (v && typeof v === 'object') for (const k of names) if (num(v[k]) > 0) out[k] = v[k];
+    return out;
+  }
+  function stamps(v) {
+    const out = {};
+    if (v && typeof v === 'object') for (const k of Object.keys(v).sort()) if (goodId(k) && num(v[k]) > 0) out[k] = v[k];
+    return out;
+  }
+  // Steps and log lines from before v1.2 have no ids.
+  function nameParts(it) {
+    const used = new Set([...it.steps, ...it.log].map((x) => x.id).filter(goodId));
+    const name = (prefix, s) => { let n = 0, id; do id = prefix + hash(s) + 'n' + n++; while (used.has(id)); used.add(id); return id; };
+    let p = -1;
+    for (const s of it.steps) {
+      if (!goodId(s.id)) s.id = name('s', s.t);
+      if (!Number.isFinite(s.p)) s.p = p + 1;
+      p = Math.max(p, s.p);
+      s.m = s.m || {};
+    }
+    for (const e of it.log) if (!goodId(e.id)) e.id = name('e', e.ts + (e.note ? 'n' : 'l') + e.text);
+  }
+
+  // A whole, safe item from saved or imported data. null when it cannot be one.
+  function clean(p) {
+    if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
+    const title = str(p.title).trim();
+    if (!title) return null;
+    const it = {
+      id: goodId(p.id) ? p.id : uid(), created: num(p.created) || Date.now(), title, note: str(p.note),
+      steps: objects(p.steps).filter((s) => str(s.t)).map((s) => ({
+        id: s.id, p: s.p, t: s.t, done: s.done === true, min: Math.max(0, num(s.min)), end: num(s.end),
+        rang: s.rang === true, m: clocks(s.m, ['born', ...STEP_FIELDS])
+      })),
+      at: num(p.at), rang: p.rang === true,
+      log: objects(p.log).map((e) => {
+        const o = { id: e.id, ts: num(e.ts), text: str(e.text) };
+        if (e.note === true) o.note = true;
+        if (num(e.u) > 0) o.u = e.u;
+        return o;
+      }),
+      m: clocks(p.m, ['born', ...FIELDS]), gone: stamps(p.gone)
+    };
+    if (num(p.archived) > 0) it.archived = p.archived;
+    if (p.hidden === true) it.hidden = true;
+    if (p.collapsed === true) it.collapsed = true;
+    if (Number.isFinite(p.order)) it.order = p.order;
+    nameParts(it);
+    return it;
+  }
+
+  const latestStep = (s) => Math.max(0, ...Object.values(s.m || {}));
+  const latest = (it) => Math.max(it.created || 0, ...Object.values(it.m || {}), ...Object.values(it.gone || {}),
+    ...it.steps.map(latestStep), ...(it.log || []).map((e) => Math.max(e.ts || 0, e.u || 0)));
+
+  // Marks what changed since prev (the item as it was last saved).
+  function stamp(prev, it, now) {
+    it.m = it.m || {}; it.gone = it.gone || {}; it.log = it.log || [];
+    const tick = (m, k) => { m[k] = Math.max(now, (m[k] || 0) + 1); };
+    if (!prev) { nameParts(it); it.m.born = now; return it; }
+    const oldSteps = byId(prev.steps), oldLog = byId(prev.log || []);
+    for (const s of it.steps) if (!s.id) { s.id = uid(); s.m = { born: now }; }
+    for (const e of it.log) if (!e.id) e.id = uid();
+    nameParts(it);
+    for (const f of FIELDS) if (text(prev[f]) !== text(it[f])) tick(it.m, f);
+    for (const s of it.steps) {
+      const o = oldSteps.get(s.id);
+      if (o) for (const f of STEP_FIELDS) if (text(o[f]) !== text(s[f])) tick(s.m, f);
+    }
+    for (const e of it.log) { const o = oldLog.get(e.id); if (o && o.text !== e.text) tick(e, 'u'); }
+    const here = new Set([...it.steps, ...it.log].map((x) => x.id));
+    for (const o of prev.steps) if (!here.has(o.id)) it.gone[o.id] = Math.max(now, latestStep(o) + 1);
+    for (const o of prev.log || []) if (!here.has(o.id)) it.gone[o.id] = Math.max(now, (o.u || o.ts || 0) + 1);
+    return it;
+  }
+
+  // Newest wins; equal clocks are settled the same way on every device.
+  function pick(a, b, f) {
+    const x = (a.m || {})[f] || 0, y = (b.m || {})[f] || 0;
+    if (x !== y) return x > y ? a : b;
+    return text(a[f]) >= text(b[f]) ? a : b;
+  }
+  function join(a, b) {
+    const out = {};
+    for (const k of [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].sort()) out[k] = Math.max((a || {})[k] || 0, (b || {})[k] || 0);
+    return out;
+  }
+  const recent = (map, now) => Object.fromEntries(Object.entries(map).filter(([, ts]) => ts > now - KEEP));
+
+  function mergeStep(a, b) {
+    const w = pick(a, b, 't'), min = a.t === b.t ? Math.max(a.min, b.min) : w.min;
+    return { id: a.id, p: Math.min(a.p, b.p), t: w.t, done: pick(a, b, 'done').done, min, end: pick(a, b, 'end').end, m: join(a.m, b.m) };
+  }
+  function mergeEntry(a, b) {
+    const w = (a.u || 0) !== (b.u || 0) ? ((a.u || 0) > (b.u || 0) ? a : b) : (text(a.text) >= text(b.text) ? a : b);
+    return w;
+  }
+  function union(a, b, both) {
+    const out = byId(a);
+    for (const x of b) out.set(x.id, out.has(x.id) ? both(out.get(x.id), x) : x);
+    return [...out.values()];
+  }
+  function mergeItem(a, b, now) {
+    const out = { id: a.id, created: Math.min(a.created, b.created) };
+    for (const f of FIELDS) { const v = pick(a, b, f)[f]; if (v !== undefined) out[f] = v; }
+    const gone = join(a.gone, b.gone);
+    out.steps = union(a.steps, b.steps, mergeStep).filter((s) => !(gone[s.id] >= latestStep(s) && gone[s.id]));
+    out.log = union(a.log || [], b.log || [], mergeEntry).filter((e) => !(gone[e.id] >= (e.u || e.ts)));
+    out.m = join(a.m, b.m); out.gone = recent(gone, now);
+    return out;
+  }
+
+  // One fixed form, without what belongs to a single device (whether an alarm has rung).
+  function plain(it) {
+    const out = { id: it.id, created: it.created };
+    for (const f of FIELDS) if (it[f] !== undefined && it[f] !== false) out[f] = it[f];
+    out.steps = it.steps.map((s) => ({ id: s.id, p: s.p, t: s.t, done: s.done, min: s.min, end: s.end, m: join(s.m) })).sort((x, y) => x.p - y.p || order(x.id, y.id));
+    out.log = (it.log || []).map((e) => Object.assign({ id: e.id, ts: e.ts, text: e.text }, e.note && { note: true }, e.u && { u: e.u })).sort((x, y) => x.ts - y.ts || order(x.id, y.id));
+    out.m = join(it.m); out.gone = join(it.gone);
+    return out;
+  }
+
+  // a and b: { items: {id: item}, deleted: {id: time} }. Returns new objects.
+  function merge(a, b, now) {
+    const deleted = recent(join(a.deleted, b.deleted), now), items = {};
+    for (const id of [...new Set([...Object.keys(a.items), ...Object.keys(b.items)])].sort()) {
+      const x = a.items[id], y = b.items[id];
+      const it = mergeItem(x || y, y || x, now);
+      if (deleted[id] && deleted[id] >= latest(it)) continue;
+      delete deleted[id];
+      items[id] = copy(plain(it));
+    }
+    return { items, deleted };
+  }
+
+  const toFile = (doc) => ({ app: 'headspace', kind: 'personal', schema: 1, items: Object.keys(doc.items).sort().map((id) => plain(doc.items[id])), deleted: join(doc.deleted) });
+  const same = (a, b) => text(toFile(a)) === text(toFile(b));
+
+  // Refuses anything it does not fully understand, so it is never written over.
+  function fromFile(data) {
+    const fail = (code) => { const e = new Error(code); e.code = code; throw e; };
+    if (!data || data.app !== 'headspace' || data.kind !== 'personal' || !Array.isArray(data.items)) fail('bad_file');
+    if (data.schema !== 1) fail('newer_file');
+    const items = {};
+    for (const p of data.items) { const it = clean(p); if (!it || it.id !== p.id || items[it.id]) fail('bad_file'); items[it.id] = it; }
+    return { items, deleted: stamps(data.deleted) };
+  }
+
+  // Puts back what this device knows about its own alarms. An alarm that
+  // arrives here after its time does not ring.
+  function keepRang(it, mine, now) {
+    const old = byId(mine ? mine.steps : []);
+    for (const s of it.steps) { const o = old.get(s.id); s.rang = o && o.end === s.end ? o.rang === true : s.end > 0 && s.end <= now; }
+    it.rang = mine && mine.at === it.at ? mine.rang === true : it.at > 0 && it.at <= now;
+    if (it.archived || (it.steps.length && it.steps.every((s) => s.done))) it.rang = true;
+    return it;
+  }
+
+  globalThis.HeadspaceSync = { clean, stamp, merge, toFile, fromFile, same, keepRang, latest, copy };
+})();

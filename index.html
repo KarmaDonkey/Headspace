@@ -103,15 +103,18 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #under h2{font-size:20px;margin:0 0 12px}.hid{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid var(--line);min-height:48px;overflow-wrap:anywhere}
 #under button{border:0;background:none;color:var(--acc);font-weight:700;min-height:44px;padding:0;flex:none}
 #home{display:inline-block;color:var(--acc);font-size:14px;font-weight:600;line-height:32px;text-decoration:none}
-#backup>summary{color:var(--acc);width:fit-content;padding-right:24px}
-#backup .acts{display:flex;gap:8px;flex-wrap:wrap}#backup .acts button{padding:0 14px 0 0}
+#signin{background:var(--acc);color:var(--accink);border:0;font-weight:700;width:100%;min-height:44px;margin:8px 0 4px}
+#signin[hidden]{display:none}
+#cloud>summary,#backup>summary{color:var(--acc);width:fit-content;padding-right:24px}
+#cloud .acts,#backup .acts{display:flex;gap:8px;flex-wrap:wrap}#cloud .acts button,#backup .acts button{padding:0 14px 0 0}
 #version{line-height:32px;margin-top:32px;text-align:center}
 </style></head><body><main>
 <header>
 <a id="home" href="https://karmadonkey.github.io/Familjeappar/">← Familjeappar</a>
 <div style="display:flex;justify-content:space-between;align-items:center"><button id="mode" aria-label="Dark mode" ><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path class="moon" d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></g></svg></button><h1>Headspace</h1></div>
 <div class="dim">Write it down and get it out of your head. Alarms here only sound while the app is open.</div>
-<div id="status" class="dim"></div>
+<div id="status" class="dim" role="status"></div>
+<button id="signin" hidden>Sign in with Microsoft</button>
 </header>
 <div id="sheet">
 <details class="card" id="add"><summary><b>➕ Add</b></summary>
@@ -123,6 +126,10 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 <div id="sorter" role="group" aria-label="Order"><button data-sort="date" aria-label="Sort by date"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="up" d="M8 20V4M4 8l4-4 4 4"/><path class="down" d="M16 4v16M12 16l4 4 4-4"/></svg></button><button data-sort="manual">Manual</button></div>
 <div id="list"></div>
 <button id="demo" class="card" style="width:100%;display:none">Add two examples</button>
+<details class="card" id="cloud" hidden><summary><b>OneDrive</b></summary>
+ <div class="dim" id="account"></div>
+ <div class="acts"><button id="syncNow">Sync now</button><button id="signOut">Sign out</button></div>
+</details>
 <details class="card" id="backup"><summary><b>Backup</b></summary>
  <div class="dim">Export everything, also archived and hidden items. The copy is not encrypted, so keep it somewhere private.</div>
  <div class="acts"><button id="exportFile">Export to file</button><button id="exportText">Copy as text</button></div>
@@ -138,25 +145,26 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 <div id="probe" aria-hidden="true"></div>
 <div id="carpet" tabindex="0" role="button" aria-label="Hidden items, double tap to open"><i></i><span>Hide in Backspace</span></div>
 <div id="alert"><div id="alertText"></div><button id="ok">OK</button></div>
+<script src="sync.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.1';
+const APP_VERSION='1.2';
 const $=id=>document.getElementById(id);
 $('version').textContent='Headspace v'+APP_VERSION;
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
  localStorage.setItem(KEYS.data,old)}catch(e){}})();
-let items={},col=null,ready=false,audio=null,queue=[],ringer=null;
+let items={},deleted={},saved={},full=false,ready=false,audio=null,queue=[],ringer=null,rev=0;
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 function local(){try{return JSON.parse(localStorage.getItem(KEYS.data)||'{}')}catch(e){return{}}}
-function backup(){try{localStorage.setItem(KEYS.data,JSON.stringify(items))}catch(e){}}
-let chain=Promise.resolve();
-function write(fn){backup();render();if(col)chain=chain.then(fn).catch(()=>{$('status').textContent='Could not save. Check your connection.'})}
-const save=it=>{items[it.id]=it;write(()=>col.doc(it.id).set(it))};
-const remove=id=>{delete items[id];write(()=>col.doc(id).delete())};
+// saved: every item as it was last saved, to see what a change has touched.
+function backup(){try{localStorage.setItem(KEYS.deleted,JSON.stringify(deleted));localStorage.setItem(KEYS.data,JSON.stringify(items));full=false}catch(e){full=true}return !full}
+function changed(){rev++;backup();render();showCloud();syncSoon()}
+const save=it=>{const old=saved[it.id];HeadspaceSync.stamp(old&&JSON.parse(old),it,Date.now());items[it.id]=it;saved[it.id]=JSON.stringify(it);changed()};
+const remove=id=>{const it=items[id];if(!it)return;deleted[id]=Math.max(Date.now(),HeadspaceSync.latest(it)+1);delete items[id];delete saved[id];changed()};
 function minutes(t){const m=t.match(/(\d+(?:[.,]\d+)?)\s*(timmar|timme|tim|hours|hour|hrs|hr|h|minuter|minutes|minute|minut|min)(?![a-zåäö])/i);if(!m)return 0;return parseFloat(m[1].replace(',','.'))*(/^(t|h)/i.test(m[2])?60:1)}
 function clock(t){const m=t.match(/(?:^|\s)(?:kl\.?|at(?=\s*\d{1,2}[:.]\d{2}))\s*(\d{1,2})(?:[:.](\d{2}))?/i);if(!m||+m[1]>23||+(m[2]||0)>59)return 0;const d=new Date();d.setHours(+m[1],+(m[2]||0),0,0);if(d<=new Date())d.setDate(d.getDate()+1);return d.getTime()}
 const step=t=>({t,done:false,min:minutes(t),end:0,rang:false});
@@ -194,11 +202,11 @@ function render(){const a=document.activeElement;if(dragging||quiet||a&&a.isCont
   const row=el('div','row'),inp=el('input'),add=el('button','pen','✍️');add.setAttribute('aria-label','Add note');add.title='Add note';inp.placeholder='Note, e.g. what they said';inp.value=drafts[it.id]||'';inp.dataset.draft=it.id;
   inp.oninput=()=>drafts[it.id]=inp.value;
   add.onclick=()=>{const t=inp.value.trim();if(!t){inp.focus();return}delete drafts[it.id];inp.value='';(it.log=it.log||[]).push({ts:Date.now(),text:t,note:true});save(it)};
-  inp.onkeydown=e=>{if(e.key==='Enter')add.onclick()};row.append(inp,add);c.append(row,history(it));
+  inp.onkeydown=e=>{if(e.key==='Enter')add.onclick()};row.append(inp,add);c.append(row,itemHistory(it));
   box.append(c)}
  const old=every.filter(i=>i.archived).sort((a,b)=>b.archived-a.archived);
  if(old.length){const d=el('details','card');d.open=archiveOpen;d.ontoggle=()=>archiveOpen=d.open;d.append(el('summary','','Archive ('+old.length+')'));
-  for(const it of old){const w=el('div','step'),t=el('div');t.style.flex='1';t.append(el('b','',it.title),history(it));
+  for(const it of old){const w=el('div','step'),t=el('div');t.style.flex='1';t.append(el('b','',it.title),itemHistory(it));
    const b=el('button','','Restore');b.onclick=()=>{delete it.archived;log(it,'Restored');save(it)};const del=el('button','x','Delete permanently');del.onclick=()=>{if(del.textContent==='Delete permanently'){del.textContent='Tap again to delete'}else remove(it.id)};
    const acts=el('div');acts.style.textAlign='right';acts.append(b,del);w.append(t,acts);d.append(w)}
   box.append(d)}
@@ -291,7 +299,7 @@ function under(){let o=$('under');if(!o){o=el('div');o.id='under';o.setAttribute
  if(!hidden.length)o.append(el('p','dim','Nothing here.'));
  for(const it of hidden){const r=el('div','hid'),b=el('button','','Pull out');b.onclick=()=>{delete it.hidden;log(it,'Shown again');save(it);under()};r.append(el('span','',it.title),b);o.append(r)}
  const done=el('button','','Done');done.onclick=()=>o.remove();o.append(done)}
-function history(it){const d=el('details','dim');d.open=opened.has(it.id);d.ontoggle=()=>d.open?opened.add(it.id):opened.delete(it.id);d.append(el('summary','','History'));
+function itemHistory(it){const d=el('details','dim');d.open=opened.has(it.id);d.ontoggle=()=>d.open?opened.add(it.id):opened.delete(it.id);d.append(el('summary','','History'));
  for(const e of [{ts:it.created,text:'Created'},...(it.log||[])])d.append(el('div','note',when(e.ts)+'  '+(e.note?'Note: ':'')+e.text));return d}
 function phones(it){const text=[it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n');
  return [...new Set((text.match(/(?<![\w-])(?:\+\d{1,3}|0)[\d ()-]{5,16}\d(?![\w-])/g)||[]).filter(n=>{const d=n.replace(/\D/g,'').length;return d>=7&&d<=15}))]}
@@ -325,11 +333,70 @@ setInterval(()=>{const now=Date.now();
 addEventListener('pointerdown',()=>{try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();audio.resume()}catch(e){}});
 $('addList').onclick=add;
 $('demo').onclick=()=>{save(make('Tomato soup','When the timer rings: add the cream and stir\nSimmer for 30 min\nTurn off the stove',false));save(make('Water the plants at 18:00','',false))};
-(async()=>{let db=null,id=null;
- try{if(window.claude){const u=await claude.use('user');db=await claude.use('db');if(u&&db)id=await u.id()}}catch(e){}
- if(!db||!id){items={...local(),...items};ready=true;$('status').textContent='Saved on this device only.';render();return}
- col=db.collection('data/users/'+id);
- col.onSnapshot(q=>{const n={};q.docs.forEach(d=>n[d.data().id]=JSON.parse(JSON.stringify(d.data())));items=n;ready=true;backup();render()},()=>{$('status').textContent='Could not load saved items.'})})();
+for(const p of Object.values(local())){const it=HeadspaceSync.clean(p);if(it)items[it.id]=it}
+try{deleted=JSON.parse(localStorage.getItem(KEYS.deleted))||{}}catch(e){}
+for(const it of Object.values(items))saved[it.id]=JSON.stringify(it);
+ready=true;
+
+// ---- OneDrive: the person's own notes, in their own OneDrive ----
+// Ledger's app registration. A Client ID is public, not a secret.
+const CLIENT_ID='1b6e7eb9-e971-42b4-bd83-ce92e4086666',FOLDER='FamilyApps/Headspace Personal',FILE='headspace-personal.json';
+let od=null,odText=null,cloud='off',cloudMsg='',cloudAt=0,syncing=false,known=null,knownRev=-1,syncTimer=0,pressed=false;
+const signedIn=()=>!!od&&od.signedIn();
+// Never swap the notes under someone who is typing, dragging or pressing.
+const busy=()=>{const a=document.activeElement;return pressed||dragging||Object.keys(editing).length>0||!!a&&(a.isContentEditable||!!a.closest('#list')&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='checkbox')};
+addEventListener('pointerdown',()=>pressed=true,true);for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>pressed=false,true);
+function showCloud(){const t=$('status'),b=$('signin');
+ const texts={off:'Saved on this device only.',syncing:'Saving to OneDrive…',ok:'Saved in your OneDrive '+(cloudAt?hm(cloudAt):'')+'.',waiting:'Will save to OneDrive when you finish editing.',
+  offline:'Offline. Saved on this device, OneDrive is updated later.',expired:'Saved on this device. Sign in again to update OneDrive.',error:cloudMsg};
+ t.textContent=(full?'This device is out of space, so the latest change is not saved here. ':'')+texts[cloud]+(cloud==='off'&&cloudMsg?' '+cloudMsg:'');
+ b.hidden=!od||signedIn();b.textContent=cloud==='expired'?'Sign in again':'Sign in with Microsoft';
+ $('cloud').hidden=!signedIn();$('account').textContent=signedIn()?(od.cfg.account?'Signed in as '+od.cfg.account+'. ':'')+'Your notes are in the folder '+FOLDER+'. Only you can see them.':''}
+function setCloud(state,msg){cloud=state;cloudMsg=msg||'';showCloud()}
+function syncSoon(ms){if(!signedIn())return;clearTimeout(syncTimer);syncTimer=setTimeout(sync,ms||1500)}
+// Takes in what the merge gave. Returns false when nothing differed.
+function takeIn(m){const now=Date.now();deleted=m.deleted;if(HeadspaceSync.same({items,deleted},m)){backup();return false}
+ const next={};for(const it of Object.values(m.items))next[it.id]=HeadspaceSync.keepRang(it,items[it.id],now);
+ items=next;saved={};for(const it of Object.values(items))saved[it.id]=JSON.stringify(it);
+ rev++;backup();render();if($('under'))under();return true}
+async function sync(){if(!signedIn()||syncing)return;
+ if(navigator.onLine===false){setCloud('offline');return}
+ if(busy()){setCloud('waiting');syncSoon(3000);return}
+ clearTimeout(syncTimer);syncing=true;let again=0;if(known===null||knownRev!==rev)setCloud('syncing');
+ try{if(!od.cfg.accountId)await od.whoAmI();
+  const c=od.cfg;
+  if(c.lastAccountId&&c.lastAccountId!==c.accountId&&Object.keys(items).length&&!confirm('This is another Microsoft account than last time. Add the notes on this device to '+(c.account||'this account')+'?')){c.accountId=null;od.signOut();known=null;setCloud('off');return}
+  c.lastAccountId=c.accountId;od.save();
+  if(!c.folder){c.folder=await od.ownFolder(FOLDER);od.save()}
+  let done=false;
+  for(let n=0;n<4&&!done;n++){const got=await od.readJson(c.folder,FILE,knownRev===rev?known:null);if(got.same){done=true;break}
+   const theirs=got.missing?{items:{},deleted:{}}:HeadspaceSync.fromFile(got.data);
+   if(busy()){again=3000;break}
+   takeIn(HeadspaceSync.merge({items,deleted},theirs,Date.now()));
+   const mine={items,deleted},at=rev;let etag=got.etag;
+   if(got.missing||!HeadspaceSync.same(mine,theirs)){const w=await od.writeJson(c.folder,FILE,HeadspaceSync.toFile(mine),got.etag);if(w.conflict)continue;etag=w.etag}
+   known=etag;knownRev=at;done=true}
+  if(done){cloudAt=Date.now();setCloud('ok');if(knownRev!==rev)again=1500}
+  else if(again)setCloud('waiting');else{again=10000;setCloud('syncing')}
+ }catch(e){known=null;
+  if(e.code==='signed_out')setCloud('expired');
+  else{if(e.status===404&&od.cfg.folder){od.cfg.folder=null;od.save()}// the folder is gone: look for it again next time
+   setCloud('error',odText(e));again=e.code==='bad_file'||e.code==='newer_file'?0:60000}}
+ finally{syncing=false;if(again)syncSoon(again)}}
+async function startCloud(){try{const m=await import('./onedrive.js');odText=m.errorText;
+  od=m.createOneDrive({clientId:CLIENT_ID,storeKey:KEYS.cloud,sessionPrefix:'headspace.od.',redirectUri:location.origin+location.pathname.replace(/index\.html$/,'')})}catch(e){showCloud();return}
+ const back=await od.handleRedirect();
+ if(back&&back.error&&!back.silent){setCloud(od.cfg.expired?'expired':'off',odText(back));return}
+ if(signedIn()&&navigator.onLine!==false&&!(back&&back.ok)){try{await od.token()}catch(e){}}
+ if(!signedIn()){if(!back&&!busy()&&!$('dump').value&&od.renewQuietly())return;setCloud(od.cfg.expired?'expired':'off');return}
+ showCloud();sync()}
+$('signin').onclick=()=>{$('status').textContent='Opening Microsoft…';od.startLogin().catch(()=>setCloud('off','Could not start the sign-in. Try again.'))};
+$('syncNow').onclick=()=>{known=null;sync()};
+$('signOut').onclick=()=>{if(!confirm('Sign out? Your notes stay on this device and in OneDrive, but stop syncing.'))return;od.signOut();known=null;clearTimeout(syncTimer);setCloud('off')};
+addEventListener('online',()=>syncSoon(500));addEventListener('offline',()=>{if(signedIn())setCloud('offline')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'||knownRev!==rev)sync()});
+setInterval(()=>{if(document.visibilityState==='visible'&&!busy()&&cloud!=='error')sync()},60000);
+
 const system=matchMedia('(prefers-color-scheme: dark)');
 function chosen(){try{return localStorage.getItem(KEYS.theme)}catch(e){return null}}
 const tint=dark=>document.querySelector('meta[name=theme-color]').content=dark?'#0f0e13':'#ffffff';
@@ -360,30 +427,22 @@ $('exportFile').onclick=async()=>{const name='headspace-'+day(new Date())+'.json
  // A home screen app on iPhone cannot download, but it can share a file.
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]});say('Exported.')}catch(e){say(e.name==='AbortError'?'Export cancelled.':'Could not export. Use Copy as text.')}return}
  const a=el('a'),url=URL.createObjectURL(file);a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);say('Exported to '+name+'.')};
-// Builds a clean item from a copy, so that a damaged file cannot break the app.
-function cleanItem(p){if(!p||typeof p!=='object'||Array.isArray(p))return null;
- const str=v=>typeof v==='string'?v:'',num=v=>Number.isFinite(v)&&Math.abs(v)<8.64e15?v:0,list=v=>(Array.isArray(v)?v:[]).filter(x=>x&&typeof x==='object'),now=Date.now();
- const title=str(p.title).trim();if(!title)return null;
- const it={id:/^[a-z0-9]{1,40}$/i.test(str(p.id))&&!(p.id in {})?p.id:uid(),created:num(p.created)||now,title,note:str(p.note),
-  steps:list(p.steps).filter(s=>str(s.t)).map(s=>({t:s.t,done:s.done===true,min:Math.max(0,num(s.min)),end:num(s.end),rang:s.rang===true||num(s.end)>0&&s.end<=now})),
-  at:num(p.at),rang:p.rang===true||num(p.at)>0&&p.at<=now};// what has already passed does not ring again
- const entries=list(p.log).map(e=>{const o={ts:num(e.ts),text:str(e.text)};if(e.note===true)o.note=true;return o});if(entries.length)it.log=entries;
- if(num(p.archived)>0)it.archived=p.archived;if(p.hidden===true)it.hidden=true;if(p.collapsed===true)it.collapsed=true;if(Number.isFinite(p.order))it.order=p.order;
- return it}
+// What has already passed does not ring again.
+function silence(it){const now=Date.now();if(it.at&&it.at<=now)it.rang=true;for(const s of it.steps)if(s.end&&s.end<=now)s.rang=true}
 function importCopy(text){let data;try{data=JSON.parse(String(text).replace(/^\uFEFF/,'').trim())}catch(e){say('This is not a complete Headspace copy. Nothing was changed.');return false}
  if(!data||data.app!=='headspace'||!Array.isArray(data.items)){say('This is not a Headspace copy. Nothing was changed.');return false}
  if(data.schema>1){say('This copy is from a newer version of Headspace. Update the app first. Nothing was changed.');return false}
  const next={...items},added=[];let had=0,bad=0;
- for(const p of data.items){const it=cleanItem(p);if(!it){bad++;continue}if(Object.hasOwn(next,it.id)){had++;continue}next[it.id]=it;added.push(it)}
+ for(const p of data.items){const it=HeadspaceSync.clean(p);if(!it){bad++;continue}if(Object.hasOwn(next,it.id)){had++;continue}HeadspaceSync.keepRang(it,it,Date.now());silence(it);HeadspaceSync.stamp(null,it,Date.now());next[it.id]=it;added.push(it)}
  if(added.length){try{localStorage.setItem(KEYS.data,JSON.stringify(next))}catch(e){say('There is not enough space to save the copy. Nothing was changed.');return false}
-  items=next;write(()=>Promise.all(added.map(it=>col.doc(it.id).set(it))))}
+  items=next;for(const it of added)saved[it.id]=JSON.stringify(it);changed()}
  const live=added.filter(i=>!i.archived&&!i.hidden).length,arch=added.filter(i=>i.archived).length,hid=added.length-live-arch;
  say('Added '+added.length+(arch||hid?' ('+[live+' in the list',arch&&arch+' archived',hid&&hid+' in Backspace'].filter(Boolean).join(', ')+')':'')+'.'+(had?' '+had+' already here, left as '+(had===1?'it is.':'they are.'):'')+(bad?' '+bad+' could not be read.':''));return true}
 $('importPasted').onclick=()=>{const t=$('importText').value;if(!t.trim()){say('Paste a copy first.');return}if(importCopy(t))$('importText').value=''};
 $('importFile').onclick=()=>$('importPick').click();
 $('importPick').onchange=async()=>{const f=$('importPick').files[0];if(!f)return;try{importCopy(await f.text())}catch(e){say('Could not read the file. Nothing was changed.')}$('importPick').value=''};
 measure();addEventListener('resize',measure);addEventListener('scroll',measure,{passive:true});
-render();
+render();showCloud();startCloud();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
