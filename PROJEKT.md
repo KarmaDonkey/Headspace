@@ -6,8 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.2.** v1.3 is finished and tested in a simulated iPhone on the branch
-  `claude/vibrant-hypatia-h7x8sp`, but **not published**. The user has not said yes to publishing.
+- **Live: v1.3**, published 2026-12-29 after the user's yes. Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
   asked to throw something away, remove all of it or say what is left. If unclear, ask and wait.
@@ -39,8 +38,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   the bottom of the page. The artifact has a "Copy all notes" button since 2026-12-29.
 - **v1.2 (OneDrive for each person), published 2026-12-29.** Sign-in and sync confirmed by the
   user on iPhone and PC, against the real OneDrive.
-- **v1.3 (Settings page) is built on a branch, not published to `main` yet.** A cogwheel replaces
-  the theme button. Settings holds appearance, OneDrive, backup and About. The archive stays at
+- **v1.3 (Settings page), published 2026-12-29.** A cogwheel replaces the theme button. Settings holds appearance, OneDrive, backup and About. The archive stays at
   the bottom of the main page (user's decision).
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
