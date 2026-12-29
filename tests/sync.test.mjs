@@ -61,7 +61,8 @@ test('files it does not understand are refused', () => {
     assert.throws(() => S.fromFile(f), /bad_file/);
   assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 3, items: [] }), /newer_file/);
   assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 2, items: [] }), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 2, items: [] }, 'family'), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 3, items: [] }, 'family'), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 2, items: [] }, 'family'), /bad_file/);
   assert.throws(() => S.fromFile(S.toFile(doc(raw())), 'family'), /bad_file/);
 });
 test('the file round trips without loss and without the device\'s own alarm state', () => {
@@ -139,4 +140,15 @@ test('views and the family folder are merged, the newest wins per field', () => 
 test('a folder reference with strange characters is refused', () => {
   for (const id of ['../x', 'a/b', '', 'a b', 5]) assert.equal(S.cleanRef({ ts: 1, driveId: 'd', id }), null);
   assert.deepEqual(S.cleanRef({ ts: 1, driveId: 'b!aB-_9', id: 'ABC!123' }), { ts: 1, driveId: 'b!aB-_9', id: 'ABC!123' });
+});
+test('a shared Claude key is only in the family file, and can be turned off', () => {
+  const key = 'made-up-key-for-the-test-0001', on = { ...doc(), claude: { ts: T, by: 'x', key } }, off = { ...doc(), claude: { ts: T + 1, none: true } };
+  const f = S.toFile(on, 'family'); assert.equal(f.schema, 2); assert.equal(S.fromFile(f, 'family').claude.key, key);
+  assert.ok(!JSON.stringify(S.toFile(on)).includes(key)); assert.equal(S.toFile(doc(), 'family').schema, 1);
+  for (const m of [S.merge(on, off, T + 2), S.merge(off, on, T + 2)]) assert.ok(!JSON.stringify(S.toFile(m, 'family')).includes(key));
+});
+test('last modified: changes to the note count, how it is seen does not', () => {
+  const a = edit(raw(), T + 5, (i) => { i.steps[0].done = true; }); assert.equal(S.modified(raw()), T); assert.equal(S.modified(a), T + 5);
+  assert.equal(S.modified(edit(a, T + 9, (i) => { i.hidden = true; i.order = 4; i.ack = T; })), T + 5);
+  assert.equal(S.modified(edit(a, T + 9, (i) => { i.steps.pop(); })), T + 9);
 });

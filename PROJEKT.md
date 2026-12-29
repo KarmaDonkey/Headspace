@@ -6,24 +6,20 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.4** (family folder and new alarms), published 2026-12-29 after the user's yes. Tested in
-  a simulated iPhone against a simulated OneDrive only.
+- **Live: v1.5** (Claude sorting, short History, shorter alarm pause), published 2026-12-29 after the
+  user's yes. Tested against simulated services only, never with a real Claude key.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
   asked to throw something away, remove all of it or say what is left. If unclear, ask and wait.
 - **To publish:** pull request from the branch, squash merge, then check that the files on
   https://karmadonkey.github.io/Headspace/ match `main` (Pages can take a few minutes). GitHub
   deletes the branch after the merge. Mark the version as published in this file.
-- **First thing to try in v1.4:** that an invitation works between two real personal
+- **First thing to try from v1.4:** that an invitation works between two real personal
   Microsoft accounts. Not confirmed. See "Family folder" for how it is meant to work.
-- **Wish for the version after v1.4 (2026-12-29), not built:** the History of a note is too detailed.
-  Show only "Created" and "Last modified".
-- **v1.5:** Claude key from `familjeappar.json`. Proposed model Claude Opus 5.6 (30-day data
-  retention). Abroad's `ai.js` and `vendor/` can be copied.
 - **Other apps:** Ledger, Abroad and forening-bokforing still use `sharedWithMe`. The warning is
   in projekt-nav, `monster/onedrive.md`. Abroad's `sw.js` also deletes other apps' caches.
 - **Tests:** `node --test` (merge rules) and `node tests/family.browser.mjs` (the whole app, two
-  accounts and three devices against a simulated OneDrive; needs Playwright). Run both.
+  accounts and several devices against a simulated OneDrive and Claude; needs Playwright). Run both.
 - **Not confirmed by the user:** whether the notes have been moved from the artifact, and the
   gestures on a real iPhone. The artifact is kept as a reserve.
 
@@ -31,8 +27,6 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 - Moved from the branch `headspace` in `KarmaDonkey/Familjeappar` to this repository.
   `index.html` is the Claude-artifact version, unchanged.
-- On GitHub Pages it opens, but Claude sorting and per-user storage only work inside Claude
-  today (see "Depends on Claude today"). Notes are kept in `localStorage` as a backup.
 - **v1.0 (family-app basics), published 2026-12-29:** manifest,
   service worker, version line, "← Familjeappar" link, storage keys with the app's name.
   Icon: a head with a check mark, chosen by the user. Do not change it unless asked.
@@ -43,6 +37,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.3 (Settings page), published 2026-12-29.** A cogwheel replaces the theme button. Settings holds appearance, OneDrive, backup and About. The archive stays at
   the bottom of the main page (user's decision).
 - **v1.4 (family folder and new alarms), published 2026-12-29.** Not yet confirmed by the user.
+- **v1.5 (Claude sorting, History, alarm pause), published 2026-12-29.** Not yet confirmed by the user.
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
 
@@ -54,9 +49,9 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 4. v1.3 Settings page (see Status)
 5. v1.4 Family folder `FamilyApps/Headspace` in the user's OneDrive, invitation, share per note
    (see "Family folder")
-6. Shorter History: only "Created" and "Last modified" (wish, version number not decided)
-7. v1.5 Claude sorting of text and photos
-8. Later: a tile in Familjeappar
+6. v1.5 Claude sorting of text and photos (see "Claude"), and History with only "Created" and
+   "Last modified"
+7. Later: a tile in Familjeappar
 
 ## Decisions (2026-12-29)
 
@@ -90,6 +85,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - `sync.js`: merge rules and which alarms are due, no network. Tests: `node --test` (`tests/sync.test.mjs`).
 - `tests/family.browser.mjs`: browser test of the family folder.
 - `onedrive.js`: Microsoft sign-in and file access, from Abroad but without `sharedWithMe`.
+- `ai.js`: the call to Claude, from Abroad. `vendor/`: Anthropic's SDK, bundled, with its license.
 - `manifest.json`, `icons/` (32, 180, 192, 512 px)
 - `localStorage`: `headspace.data.v1` and `headspace.ui.*.v1`. Data from the first version
   (`minnet`, `order`, `dateOrder`, `theme`) is copied once and the old keys are left alone.
@@ -134,10 +130,22 @@ Claude key.
 - Trouble with the family folder is shown in Settings and does not stop the personal sync.
 - Removing a person is done in OneDrive.
 
+## Claude (v1.5)
+
+- Add, "Sort it for me" (text) or "From photo". The new notes are private. "Undo" removes them.
+- **Key:** the person's own, read from `familjeappar.json` (Abroad writes it; Headspace only reads).
+  Kept in `localStorage` (`headspace.claudeKey.v1`), removed at sign-out. Otherwise the one shared in the
+  family folder. The buttons are hidden without a key.
+- **Sharing the key** is off until its owner turns it on in Settings, Claude. It is then in the family
+  file (`claude`, `schema: 2`), readable by everyone in the folder. Never in the personal file or exports.
+- **Model:** Claude Opus 5.6, which needs 30-day data retention at Anthropic. Effort medium, answers
+  bound to a schema, fallback to another Claude model if the first declines.
+- Only the text under Add, or the photo (at most 2000 px), is sent. Never other notes.
+
 ## Alarms (v1.4)
 
-- **Sound:** three triads, 30 seconds, three triads, 30 seconds, three triads, 30 seconds, two triads
-  and two beeps. Then quiet. The message stays until OK (the user's own design).
+- **Sound:** three triads, 10 seconds, three triads, 10 seconds, three triads, 10 seconds, two triads
+  and two beeps. Then quiet. The message stays until OK (the user's own design; the pause was 30 seconds in v1.4).
 - **Shared notes:** silent, with no message, until the person answers Yes on the note. The answer is
   personal, covers that note only, follows to the person's other devices and can be changed on the
   note. Whoever sets the alarm, starts the timer, or shares a note with an alarm on it is not asked.
@@ -152,7 +160,8 @@ Claude key.
 ## Features today
 
 - Paste, dictate (keyboard mic) or photograph notes; Claude sorts them into items
-- Steps with timers, alarms, simple notes, phone numbers, change history with timestamps
+- Steps with timers, alarms, simple notes, phone numbers. History shows when a note was created and
+  last modified (old detailed lines are still in the data, but not shown, and no new ones are written)
 - Tap text to edit; Edit mode for structure
 - Press and hold a heading to reorder, or drag it to the bottom to hide it in "Backspace"
   (double-tap the bottom bar to get it back)
@@ -161,12 +170,7 @@ Claude key.
 - Light and dark mode
 - Share a note with the family (Edit, Share with the family)
 
-## Depends on Claude today
+## Known limits
 
-- `sample` capability: sorting of text and photos
-
-## For the standalone version
-
-- Replace Claude sorting with a direct call using the key from `familjeappar.json`
 - Alarms only sound while the app is open
 - Gestures have mostly been tested in simulated touch, so test on a real iPhone

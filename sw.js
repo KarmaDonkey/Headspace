@@ -1,12 +1,13 @@
 // Raise together with APP_VERSION in index.html on every change.
 const PREFIX = 'headspace-';
-const CACHE_NAME = PREFIX + 'v1.4';
+const CACHE_NAME = PREFIX + 'v1.5';
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './sync.js',
   './onedrive.js',
+  './ai.js',
   './icons/icon-32.png',
   './icons/icon-180.png',
   './icons/icon-192.png',
@@ -35,6 +36,8 @@ self.addEventListener('fetch', (e) => {
   if (url.origin !== location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
+    // Large files that never change under the same name: saved copy first.
+    if (url.pathname.includes('/vendor/')) { const saved = await cache.match(e.request); if (saved) return saved; }
     try {
       const res = await fetch(e.request);
       // Addresses with a query (such as a sign-in reply) are never saved.
