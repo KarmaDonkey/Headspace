@@ -6,8 +6,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.5** (Claude sorting, short History, shorter alarm pause), published 2026-12-29 after the
-  user's yes. Tested against simulated services only, never with a real Claude key.
+- **Live: v1.6** (steps as a bullet list), published 2026-12-29 after the user's yes. Tested in a
+  simulated iPhone only; Claude sorting (v1.5) never tested here with a real Claude key.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
   asked to throw something away, remove all of it or say what is left. If unclear, ask and wait.
@@ -38,7 +38,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   the bottom of the main page (user's decision).
 - **v1.4 (family folder and new alarms), published 2026-12-29.** Not yet confirmed by the user.
 - **v1.5 (Claude sorting, History, alarm pause), published 2026-12-29.** The user: "Allt ser bra ut".
-- **v1.6 (steps as a bullet list) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.**
+- **v1.6 (steps as a bullet list), published 2026-12-29.** Not yet confirmed by the user.
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
 
