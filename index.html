@@ -72,11 +72,9 @@ body.dark .card>.head,body.dark #list .editing>input:first-child{background:#342
 body.dark .card:has(.live:focus) .live,body.dark #list .editing input,body.dark #list .editing textarea{color:#f3bcc4}
 body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:screen;opacity:.35}
 #demo.card{background:transparent;color:var(--acc)}
-#list .card button.fold{padding:0;width:24px;flex:none;font-size:18px}
 #list .card.folded{margin-top:0}#list .card.folded>.head{border-bottom:2px solid var(--bg)}
 #list .folded .head>button:not(.fold){display:none}
 .head{-webkit-touch-callout:none}.head,.head .live:not(:focus){-webkit-user-select:none;user-select:none}.head .live:focus{-webkit-user-select:text;user-select:text}
-#list .card button.fold{width:40px;text-align:right}
 .head{touch-action:pan-y}main{overflow-x:clip}
 #undobar{position:fixed;left:16px;right:16px;top:12px;margin:0 auto;max-width:480px;display:flex;justify-content:space-between;align-items:center;padding:6px 18px;border-radius:14px;background:#353241;color:#fff;z-index:8;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #undobar button{border:0;background:none;color:#cbb8ff;font-weight:800;min-height:40px}
@@ -116,7 +114,14 @@ body{--rule:repeating-linear-gradient(transparent 0 25px,var(--line) 25px 27px,t
 #list .card.folded>.head{border:0;box-shadow:inset 0 -2px var(--bg)}
 .card .step input[type=checkbox]{width:18px;height:18px;margin:5px 1px}
 #add>div:not(.dim){gap:0 8px!important}
-#list .card button.edit{width:40px;padding:0;flex:none;font-size:24px;text-align:center}
+/* The corner of the paper opens and closes a note. The area to tap is larger than what is seen. */
+.card>.head{position:relative}.card:not(.folded)>.head{padding-right:22px}
+#list .card button.edit{width:30px;margin-left:-4px;padding:0;flex:none;font-size:24px;text-align:center}
+#list .card button.fold{position:absolute;right:0;top:0;width:24px;height:calc(100% + 24px);margin:0;padding:0;border-radius:0;z-index:1}
+#list .folded button.fold{width:44px;height:100%}
+.fold::after{content:"";position:absolute;right:0;top:0;width:17px;height:30px;background:#c5bbe6;clip-path:polygon(0 0,100% 0,100% 100%)}
+.folded .fold::after{top:auto;bottom:2px;clip-path:polygon(100% 0,100% 100%,0 100%)}
+body.dark .fold::after{background:#6a5a9e}
 .step .live[data-hint]:empty:not(:focus)::before{content:attr(data-hint);color:var(--dim)}
 </style></head><body><main>
 <header>
@@ -188,9 +193,10 @@ body{--rule:repeating-linear-gradient(transparent 0 25px,var(--line) 25px 27px,t
 <script src="sync.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.7';
+const APP_VERSION='1.8';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.8','30 Dec 2026',['More room for the title: tap the folded corner to open or close a note. The alarm time and ⋯ are further to the right.']],
  ['1.7','30 Dec 2026',['The text now stands on the lines, as when you write by hand.','⋯ instead of Edit, which leaves more room for the title.','Save as is no longer repeats the title as a step. A note without steps shows an empty one, ready to write in.','Add tells you what is missing when Claude cannot sort.']],
  ['1.6','29 Dec 2026',['Steps work like a normal bullet list: tap a step, write, and press Enter for a new one below. Enter on an empty step ends the list, and backspace on an empty step removes it.']],
  ['1.5','29 Dec 2026',['Claude sorts text and photos into notes: Add, then Sort it for me or From photo. It uses the Claude key you already have in Abroad, and you can let the family use it too.','History shows only when a note was created and last modified.','10 seconds between the beeps of an alarm instead of 30.']],
@@ -243,7 +249,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||a&&a.isCont
  for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v)));
   if(it.at)h.append(el('span','time','⏰ '+(new Date(it.at).toDateString()===new Date().toDateString()?'':new Date(it.at).toLocaleDateString('en-GB',{weekday:'short'})+' ')+hm(it.at)));
   if(it.shared){const f=el('span','','👪');f.setAttribute('role','img');f.setAttribute('aria-label','Shared with the family');h.append(f)}
-  gestures(h,c,it.id);const ed=el('button','edit','⋯');ed.setAttribute('aria-label','Edit '+it.title);ed.title='Edit';ed.onclick=()=>startEdit(it);h.append(ed);const fold=el('button','fold',it.collapsed?'▸':'▾');fold.setAttribute('aria-label',(it.collapsed?'Expand ':'Collapse ')+it.title);fold.setAttribute('aria-expanded',!it.collapsed);
+  gestures(h,c,it.id);const ed=el('button','edit','⋯');ed.setAttribute('aria-label','Edit '+it.title);ed.title='Edit';ed.onclick=()=>startEdit(it);h.append(ed);const fold=el('button','fold');fold.setAttribute('aria-label',(it.collapsed?'Expand ':'Collapse ')+it.title);fold.setAttribute('aria-expanded',!it.collapsed);
   fold.onclick=()=>{it.collapsed=!it.collapsed;save(it)};h.append(fold);
   if(it.collapsed){c.classList.add('folded');
    const running=it.steps.filter(q=>q.end&&!q.done).sort((p,q)=>p.end-q.end),next=running.find(q=>q.end>Date.now())||running[0];
