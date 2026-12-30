@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.7** (text on the lines, ⋯ instead of Edit), published 2026-12-30 after the user's yes.
+- **Live: v1.8** (folded corner opens and closes a note), published 2026-12-30 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -40,6 +40,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.5 (Claude sorting, History, alarm pause), published 2026-12-29.** The user: "Allt ser bra ut".
 - **v1.6 (steps as a bullet list), published 2026-12-29.** Not yet confirmed by the user.
 - **v1.7 (text on the lines, ⋯ instead of Edit), published 2026-12-30.** Not yet confirmed by the user.
+- **v1.8 (folded corner opens and closes a note, more room for the title), published 2026-12-30.**
+  Not yet confirmed by the user. The corner on closed notes is the user's own sketch.
 - Claude sorting with a real key confirmed by the user 2026-12-30 (dictated Swedish text, two alarms).
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
@@ -58,7 +60,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 8. v1.6 Steps as a normal bullet list: Enter gives a new step (see Features)
 9. v1.7 Text on the lines, ⋯ instead of Edit, Save as is without a repeated title, Add says why
    Claude cannot sort
-10. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
+10. v1.8 Folded corner instead of the triangle, alarm time and ⋯ further to the right
+11. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
     needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
     OpenAI and Gemini). Its storage and training terms are not checked yet.
 
