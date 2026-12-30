@@ -39,6 +39,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.4 (family folder and new alarms), published 2026-12-29.** Not yet confirmed by the user.
 - **v1.5 (Claude sorting, History, alarm pause), published 2026-12-29.** The user: "Allt ser bra ut".
 - **v1.6 (steps as a bullet list), published 2026-12-29.** Not yet confirmed by the user.
+- **v1.7 (text on the lines, ⋯ instead of Edit) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.**
+- Claude sorting with a real key confirmed by the user 2026-12-30 (dictated Swedish text, two alarms).
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
 
@@ -54,6 +56,11 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
    "Last modified"
 7. A tile in Familjeappar: published 2026-12-29 (Familjeappar v1.7)
 8. v1.6 Steps as a normal bullet list: Enter gives a new step (see Features)
+9. v1.7 Text on the lines, ⋯ instead of Edit, Save as is without a repeated title, Add says why
+   Claude cannot sort
+10. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
+    needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
+    OpenAI and Gemini). Its storage and training terms are not checked yet.
 
 ## Decisions (2026-12-29)
 
@@ -162,6 +169,7 @@ Claude key.
 ## Features today
 
 - Paste, dictate (keyboard mic) or photograph notes; Claude sorts them into items
+- Lined paper: each card draws its own lines (`--rule`), and all heights are whole lines of 32px. Tested.
 - Steps are written like a bullet list, on the card and in Edit: Enter gives a new step below (in the
   middle of the text it splits the step, at the start it gives an empty one above), Enter on an empty
   step ends the list, backspace on an empty step removes it. A step put between two others gets a

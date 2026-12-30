@@ -26,7 +26,7 @@ button{border:1px solid var(--line);background:transparent;border-radius:10px;pa
 
 :root{color-scheme:light;--bg:#fefefe;--card:#fefefe;--ink:#111;--dim:#77757f;--line:#cfe0f7;--acc:#7b4fd0;--accink:#fff}
 body{line-height:32px;background:var(--bg)}
-main{min-height:100vh;padding:0 18px 120px;background:repeating-linear-gradient(transparent 0 30px,var(--line) 30px 32px)}
+main{min-height:100vh;padding:0 18px 120px;background:var(--rule)}
 h1{margin:0;line-height:64px;font-size:24px}main>.dim,#status,.card .dim,.card .note,summary{line-height:32px;padding:0}
 #tabs{display:flex;gap:8px;height:64px;align-items:center}#tabs button{border:0;border-radius:99px;min-height:36px;padding:0 20px;background:#eee}
 #tabs button[aria-pressed=true]{background:#353241;color:#fff}
@@ -41,7 +41,7 @@ h1{margin:0;line-height:64px;font-size:24px}main>.dim,#status,.card .dim,.card .
 main{padding:0 0 80px;background:none}
 header{background:#fff;padding:14px 18px 12px;border-bottom:1px solid #d5d5da}
 header h1{line-height:36px}header .dim{line-height:20px}
-#sheet{min-height:100vh;padding:0 18px 64px;background:repeating-linear-gradient(transparent 0 30px,var(--line) 30px 32px)}
+#sheet{min-height:100vh;padding:0 18px 64px;background:var(--rule)}
 .card>.head{background:#e6dcfb;margin:0 -18px;padding:0 18px;min-height:32px;align-items:center}
 details#add>summary{color:var(--acc);margin:0 -18px;padding:0 18px}
 #sheet>#add{margin-top:0}
@@ -53,7 +53,7 @@ details#add>summary{color:var(--acc);margin:0 -18px;padding:0 18px}
 #list .editing .row{margin:0;gap:8px;align-items:center;min-height:32px}
 #list .editing .row input{flex:1;min-width:0;text-align:left}
 #list .editing .row .dim{flex:none}
-#list .editing>button{display:block;padding:0}
+#list .editing>button{display:block;padding:0;height:32px;margin:0}
 #list .editing .row .row,#list .editing>.row:last-child button{padding:0}#list .editing>.row:last-child{gap:24px}
 .card:has(.live:focus) .live,#list .editing input,#list .editing textarea{color:#5c1f27}
 input:not([type=checkbox]):focus,textarea:focus,.live:focus{outline:0;box-shadow:none!important}
@@ -105,11 +105,19 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 .page{position:fixed;inset:0;z-index:7;overflow:auto;overscroll-behavior:contain;background:var(--bg)}.page[hidden]{display:none}
 .page>*{max-width:520px;margin:0 auto}.bar{display:flex;justify-content:space-between;align-items:center}.bar h1:focus{outline:0}
 .bar button{border:0;background:none;color:var(--acc);font-weight:700;padding:0;min-width:60px;min-height:44px;text-align:right}
-.lines{min-height:calc(100% - 73px);padding:0 18px 96px;background:repeating-linear-gradient(transparent 0 30px,var(--line) 30px 32px)}
+.lines{min-height:calc(100% - 73px);padding:0 18px 96px;background:var(--rule)}
 .page h2{margin:0 -18px;padding:0 18px;font-size:18px;font-weight:800;line-height:32px;background:#e6dcfb}body.dark .page h2{background:#342b52}
 .page .acts{display:flex;gap:0 20px;flex-wrap:wrap}.page .acts button{padding:0}.page button[hidden],#family div[hidden]{display:none}
 #looks button{color:var(--dim)}#looks [aria-pressed=true]{color:var(--acc);font-weight:800;text-decoration:underline;text-underline-offset:4px}
 #versions ul{margin:0;padding-left:20px}
+/* Text stands on the lines. Each card draws its own, from its own top, so that nothing above it can move them. All heights are whole lines of 32px. */
+body{--rule:repeating-linear-gradient(transparent 0 25px,var(--line) 25px 27px,transparent 27px 32px)}
+.card:not(button){margin-left:-18px;margin-right:-18px;padding:0 18px;background:var(--rule) var(--bg)}
+#list .card.folded>.head{border:0;box-shadow:inset 0 -2px var(--bg)}
+.card .step input[type=checkbox]{width:18px;height:18px;margin:5px 1px}
+#add>div:not(.dim){gap:0 8px!important}
+#list .card button.edit{width:40px;padding:0;flex:none;font-size:24px;text-align:center}
+.step .live[data-hint]:empty:not(:focus)::before{content:attr(data-hint);color:var(--dim)}
 </style></head><body><main>
 <header>
 <a id="home" href="https://karmadonkey.github.io/Familjeappar/">← Familjeappar</a>
@@ -123,6 +131,7 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
  <textarea id="dump" rows="4" placeholder="Type, paste, or dictate with the keyboard mic"></textarea>
  <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="primary smart" id="sort" style="display:none">Sort it for me</button><button id="addList">Save as is</button><button id="photo" style="display:none">From photo</button><button id="undo" style="display:none">Undo</button></div>
  <input type="file" id="file" accept="image/*" hidden><div id="msg" class="dim" style="margin-top:6px"></div>
+ <div class="dim" id="noSort" hidden></div>
  <div class="dim" style="margin-top:6px">When saved as is, the first line is the title and the rest are steps. "90 min" adds a timer, "at 7:00" or "kl 7" a reminder.</div>
 </details>
 <div id="sorter" role="group" aria-label="Order"><button data-sort="date" aria-label="Sort by date"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path class="up" d="M8 20V4M4 8l4-4 4 4"/><path class="down" d="M16 4v16M12 16l4 4 4-4"/></svg></button><button data-sort="manual">Manual</button></div>
@@ -179,9 +188,10 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 <script src="sync.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.6';
+const APP_VERSION='1.7';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.7','30 Dec 2026',['The text now stands on the lines, as when you write by hand.','⋯ instead of Edit, which leaves more room for the title.','Save as is no longer repeats the title as a step. A note without steps shows an empty one, ready to write in.','Add tells you what is missing when Claude cannot sort.']],
  ['1.6','29 Dec 2026',['Steps work like a normal bullet list: tap a step, write, and press Enter for a new one below. Enter on an empty step ends the list, and backspace on an empty step removes it.']],
  ['1.5','29 Dec 2026',['Claude sorts text and photos into notes: Add, then Sort it for me or From photo. It uses the Claude key you already have in Abroad, and you can let the family use it too.','History shows only when a note was created and last modified.','10 seconds between the beeps of an alarm instead of 30.']],
  ['1.4','29 Dec 2026',['Family folder: share one note at a time with the family. Start it under Settings, Family.','Notes are private until you share them. You choose for each shared note if its alarm may sound for you.','Alarms sound like a kitchen machine: a few beeps four times, then quiet. The message stays until you tap OK, also if the alarm came while the app was closed.','OK on one of your devices also stops the alarm on your others.','Order, collapsed and hidden are still your own, also for shared notes.']],
@@ -219,8 +229,8 @@ function minutes(t){const m=t.match(/(\d+(?:[.,]\d+)?)\s*(timmar|timme|tim|hours
 function clock(t){const m=t.match(/(?:^|\s)(?:kl\.?|at(?=\s*\d{1,2}[:.]\d{2}))\s*(\d{1,2})(?:[:.](\d{2}))?/i);if(!m||+m[1]>23||+(m[2]||0)>59)return 0;const d=new Date();d.setHours(+m[1],+(m[2]||0),0,0);if(d<=new Date())d.setDate(d.getDate()+1);return d.getTime()}
 const step=t=>({t,done:false,min:minutes(t),end:0,rang:false});
 function make(title,lines,note){const it={id:uid(),created:Date.now(),title,note:'',steps:[],at:clock(title),rang:false};
- if(note)it.note=lines;else{const l=lines.split('\n').map(s=>s.trim()).filter(Boolean);it.steps=(l.length?l:[title]).map(step);
- if(!l.length&&it.at)it.steps[0].min=0;l.forEach(s=>{if(!it.at)it.at=clock(s)})}return it}
+ if(note)it.note=lines;else{const l=lines.split('\n').map(s=>s.trim()).filter(Boolean);it.steps=(l.length?l:minutes(title)?[title]:[]).map(step); // a timer needs a step
+ if(it.steps.length&&!l.length&&it.at)it.steps=[];l.forEach(s=>{if(!it.at)it.at=clock(s)})}return it}
 function add(){const l=$('dump').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!l.length)return;const it=make(l[0],l.slice(1).join('\n'),false);save(it);$('dump').value='';$('msg').textContent='Saved.'}
 const drafts={},opened=new Set();let archiveOpen=false;
 const when=ts=>new Date(ts).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
@@ -233,7 +243,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||a&&a.isCont
  for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v)));
   if(it.at)h.append(el('span','time','⏰ '+(new Date(it.at).toDateString()===new Date().toDateString()?'':new Date(it.at).toLocaleDateString('en-GB',{weekday:'short'})+' ')+hm(it.at)));
   if(it.shared){const f=el('span','','👪');f.setAttribute('role','img');f.setAttribute('aria-label','Shared with the family');h.append(f)}
-  gestures(h,c,it.id);const ed=el('button','edit','Edit');ed.onclick=()=>startEdit(it);h.append(ed);const fold=el('button','fold',it.collapsed?'▸':'▾');fold.setAttribute('aria-label',(it.collapsed?'Expand ':'Collapse ')+it.title);fold.setAttribute('aria-expanded',!it.collapsed);
+  gestures(h,c,it.id);const ed=el('button','edit','⋯');ed.setAttribute('aria-label','Edit '+it.title);ed.title='Edit';ed.onclick=()=>startEdit(it);h.append(ed);const fold=el('button','fold',it.collapsed?'▸':'▾');fold.setAttribute('aria-label',(it.collapsed?'Expand ':'Collapse ')+it.title);fold.setAttribute('aria-expanded',!it.collapsed);
   fold.onclick=()=>{it.collapsed=!it.collapsed;save(it)};h.append(fold);
   if(it.collapsed){c.classList.add('folded');
    const running=it.steps.filter(q=>q.end&&!q.done).sort((p,q)=>p.end-q.end),next=running.find(q=>q.end>Date.now())||running[0];
@@ -247,6 +257,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||a&&a.isCont
    if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+(s.min>=60?String(+(s.min/60).toFixed(2))+' h':s.min+' min'));
     if(s.end)t.dataset.end=s.end;t.onclick=e=>{e.preventDefault();s.end=s.end?0:Date.now()+s.min*60000;s.rang=false;if(s.end&&it.shared)it.ring='yes';save(it)};r.append(t)}
    c.append(r)});
+  if(!it.steps.length){const r=stepRow(it.id);r.querySelector('.live').dataset.hint='Add a step';c.append(r)}
   const notes=(it.log||[]).filter(e=>e.note);
   for(const e of notes){const n=el('div','note');n.append(el('div','dim',when(e.ts)),live('div','',e.text,'Note',(v,old)=>setNote(it.id,e.ts,v,old)));c.append(n)}
   const row=el('div','row'),inp=el('input'),add=el('button','pen','✍️');add.setAttribute('aria-label','Add note');add.title='Add note';inp.placeholder='Note, e.g. what they said';inp.value=drafts[it.id]||'';inp.dataset.draft=it.id;
@@ -468,7 +479,7 @@ function showCloud(){const t=$('status'),b=$('signin');
  $('account').textContent=signedIn()?(od.cfg.account?'Signed in as '+od.cfg.account+'. ':'')+'Your notes are in the folder '+FOLDER+'. '+t.textContent:'Not signed in. Your notes are saved on this device only.';showFamily()}
 const famOwner=()=>famOn()&&!!od&&!!od.cfg.folder&&od.cfg.folder.driveId.toLowerCase()===fam.ref.driveId.toLowerCase();
 function showFamily(){const on=famOn(),mine=famOwner(),n=Object.values(items).filter(i=>i.shared).length;
- $('famText').textContent=on?(mine?'The family folder is '+FAMFOLDER+' in your OneDrive. ':'You are in the family folder. ')+(n===1?'1 note is':n+' notes are')+' shared. To share a note, tap Edit on it. All other notes are private.'+(famMsg?' '+famMsg:'')+(mine?' To remove someone, change who has access to the folder in OneDrive.':'')
+ $('famText').textContent=on?(mine?'The family folder is '+FAMFOLDER+' in your OneDrive. ':'You are in the family folder. ')+(n===1?'1 note is':n+' notes are')+' shared. To share a note, tap ⋯ on it. All other notes are private.'+(famMsg?' '+famMsg:'')+(mine?' To remove someone, change who has access to the folder in OneDrive.':'')
   :signedIn()?'Share single notes with the family through a folder in one person\'s OneDrive. The others join with an invitation. Your notes stay private until you share them.':'Sign in with Microsoft first, then you can start or join a family folder.';
  $('famNew').hidden=on;$('famStart').hidden=$('famJoin').hidden=!signedIn();$('famOwner').hidden=!mine||!signedIn();$('famSend').hidden=!$('famLink').value;$('famLeave').hidden=!on;showClaude()}
 function setCloud(state,msg){cloud=state;cloudMsg=msg||'';showCloud()}
@@ -529,6 +540,7 @@ function shareKey(key){fam.claude={ts:Math.max(Date.now(),fam.claude?fam.claude.
 async function lookForKey(){const k=await od.claudeKey();keyLooked=true;setOwnKey(k);if(famOn()&&keyMine()&&fam.claude.key!==k)shareKey(k)}
 function showClaude(){const key=claudeKey(),shared=famOn()&&fam.claude&&fam.claude.key;
  for(const id of ['sort','photo'])$(id).style.display=key?'':'none';
+ $('noSort').hidden=!!key||signedIn()&&!keyLooked;$('noSort').textContent=signedIn()?'Claude can sort this for you, but no Claude key was found. See Settings, Claude.':'Sign in with Microsoft to let Claude sort this for you.';
  $('claudeText').textContent=(key?'Claude can sort what you write or photograph under Add. '+(ownKey?'It uses the Claude key you saved in Abroad.':'It uses the key that is shared in the family folder.')+' Only that text or photo is sent to Claude, not your other notes.'
   :signedIn()?'No Claude key was found. Save one in Abroad, with the same Microsoft account, or ask the person with the family folder to share theirs.':'Sign in with Microsoft to use Claude for sorting.')+(shared&&keyMine()?' Your key is shared with the family.':'');
  $('claudeLook').hidden=!signedIn()||!!ownKey;$('claudeShare').hidden=!(famOn()&&ownKey&&(!shared||keyMine()));$('claudeShare').textContent=shared?'Stop sharing the key':'Let the family use my key'}
