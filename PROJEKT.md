@@ -50,6 +50,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.13 (iPhone calendar) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.** The user has
+  to try it on their iPhone after publishing.
 - **v1.12 (maps and calendar), published 2026-12-31.** To check on
   a real iPhone: that the share sheet offers Calendar, and that Maps opens from the Home Screen app.
 - **v1.11 (photos), published 2026-12-31.** To check on a
@@ -78,8 +80,11 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 12. v1.10 Web and e-mail addresses, Settings Links (Collected or In the text), readable titles from Claude
 13. v1.11 Photos on notes, for receipts and letters (see "Photos"). Left out: pasting pictures, PDFs, text search
 14. v1.12 Street addresses open in Maps, named places are found in Maps, dates and alarms go to the calendar (see
-    "Maps and calendar"). Possible later step: Claude searches the web for a place and saves address, phone and
-    opening hours in the note (costs a little each time, and the hours can be wrong or old)
+    "Maps and calendar"). v1.13: a new way to the iPhone calendar
+    - v1.14, design proposed 2026-12-31, not told to build yet: Look up a place with Claude. The person taps,
+      Claude searches the web, the person picks one of the candidates and then what to save (address, phone,
+      opening hours, website). Saved as a folded row in the note with source and date. The area is a **fixed
+      home town in Settings** (the user's choice), unless the note names another town. Nothing is searched before a tap.
 15. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
     needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
     OpenAI and Gemini). Its storage and training terms are not checked yet.
@@ -182,8 +187,12 @@ Claude key.
 - Dates: a date without a year is the first one after the note was written. A time on the same line is used if
   there is only one; otherwise the event is all day. Dates that have passed get no row. The alarm gets one too.
 - A date and a time on the same line also set the alarm on that date (before v1.12: on the next such time).
-- Calendar: a web page cannot open the calendar directly, so the app hands over an `.ics` file (share sheet on phones).
-  WebKit has known trouble with files from Home Screen apps, so Google Calendar and Outlook.com are there as links.
+- Calendar: a web page cannot open the calendar directly, so the app hands over an `.ics` file. The user tried it on
+  2026-12-31: the iPhone share sheet does not offer Calendar. Others report that iPhone only does so for a file at a
+  real https address. So since v1.13, on iPhone and iPad, the event is saved as `event-<id>.ics` in the person's own
+  `Headspace Personal` and opened through its temporary OneDrive address. It is removed at the first sync after ten
+  minutes (`headspace.events.v1` lists what is left). **Not confirmed on a real iPhone.** If it does not work, the
+  next thing to try is a shortcut in Apple's Shortcuts app. Share as a file, Google and Outlook.com are still there.
 - Settings, Links: On/Off for these suggestions, saved per device in `headspace.ui.suggest.v1`.
 
 ## Photos (v1.11)

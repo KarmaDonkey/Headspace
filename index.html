@@ -115,7 +115,7 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #viewer img{max-width:100%;max-height:100%;transform-origin:0 0;-webkit-user-drag:none;-webkit-touch-callout:none}
 #viewer .bar{padding:calc(6px + env(safe-area-inset-top)) 18px 6px;min-height:56px}#viewer .bar:last-child{padding:6px 18px 34px}
 #viewer button{border:0;background:none;color:#cbb8ff;font-weight:700;min-width:44px;min-height:44px;padding:0 4px}#viewer button:disabled{opacity:.3}
-a.call{overflow-wrap:anywhere}#list .card button.asLink{flex:1;text-align:left;padding:0;margin:0;height:auto;min-height:32px;line-height:32px;border-radius:0;font-weight:700;text-decoration:underline;overflow-wrap:anywhere}.link{color:var(--acc);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+a.call{overflow-wrap:anywhere}a.call.wait{pointer-events:none;opacity:.6}#list .card button.asLink{flex:1;text-align:left;padding:0;margin:0;height:auto;min-height:32px;line-height:32px;border-radius:0;font-weight:700;text-decoration:underline;overflow-wrap:anywhere}.link{color:var(--acc);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #linkmenu{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:flex-end}
 #linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
 #linkmenu .what{color:var(--dim);overflow-wrap:anywhere;line-height:24px;padding:4px 0 8px}
@@ -213,9 +213,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="photos.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.12';
+const APP_VERSION='1.13';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.13','31 Dec 2026',['Add to calendar has a new way to open the iPhone calendar. It needs you to be signed in with Microsoft.']],
  ['1.12','31 Dec 2026',['Street addresses open in Maps, and places with a name, such as Clas Ohlson, can be found there.','Dates and alarms can be added to your calendar.','"15 January at 9:00" now sets the alarm on that date, not on the next 9:00.','Settings, Links: turn the suggestions for maps and calendar off if you do not want them.']],
  ['1.11','31 Dec 2026',['Photos: tap 📎 on a note, or Photo under Add, for receipts and letters.','Under Add you choose to keep the photo, to let Claude read it, or both. Nothing is sent to Claude unless you choose it.','Tap a photo to see it large, zoom, share or remove it. Photos are saved in your OneDrive, or in the family folder for shared notes.']],
  ['1.10','31 Dec 2026',['Web addresses and e-mail addresses work like phone numbers: a row under the text opens them.','Settings, Links: choose rows under the text, or links in the text that ask if you want to open, copy or edit.','Claude gives a web address a readable title.']],
@@ -231,7 +232,7 @@ const VERSIONS=[
  ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
@@ -474,7 +475,17 @@ function ask(x,e,from){const card=e.closest('.card'),it=items[card&&card.dataset
 // The person's own calendar app gets a file. Google and Outlook on the web are there for when a phone does not let the app open one.
 function toCalendar(it,x,from){const place=linksIn(it).find(l=>l.kind==='place')||linksIn(it).find(l=>l.kind==='find'),e={start:x.start,end:x.end,allDay:x.allDay,title:it.title,where:place?place.label:''};
  const web=(t,href)=>anchor({kind:'web',href},t);
- menu(it.title+' · '+x.label+(e.where?' · '+e.where:''),[['Open in my calendar app',()=>calendarFile(it.id,e)],web('Google Calendar',HeadspaceLinks.google(e)),web('Outlook.com',HeadspaceLinks.outlook(e))],from)}
+ const file=()=>calendarFile(it.id,e),acts=IPHONE&&signedIn()&&od.cfg.folder?[calendarLink(it.id,e),['Share as a file',file]]:[[IPHONE?'Share as a file':'Open in my calendar app',file]];
+ menu(it.title+' · '+x.label+(e.where?' · '+e.where:''),[...acts,web('Google Calendar',HeadspaceLinks.google(e)),web('Outlook.com',HeadspaceLinks.outlook(e))],from)}
+// An iPhone offers its calendar only for a file at a real web address, not for one made in the page. So the event is
+// put in the person's own OneDrive, opened from there, and removed again (dropEvents).
+const IPHONE=/iPhone|iPad|iPod/.test(navigator.userAgent)||/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1,EVENT_MS=6e5;
+const eventFiles=()=>{try{const l=JSON.parse(localStorage.getItem(KEYS.events));return Array.isArray(l)?l:[]}catch(e){return[]}},keepEvents=l=>{try{l.length?localStorage.setItem(KEYS.events,JSON.stringify(l)):localStorage.removeItem(KEYS.events)}catch(e){}};
+function calendarLink(id,e){const a=el('a','call wait','Getting the calendar ready…'),folder=od.cfg.folder,name='event-'+uid()+'.ics';a.target='_blank';a.rel='noopener noreferrer';a.setAttribute('aria-disabled','true');
+ keepEvents([...eventFiles(),{name,folder:{driveId:folder.driveId,id:folder.id},ts:Date.now()}]);setTimeout(()=>syncSoon(),EVENT_MS+5000);
+ od.writeFile(folder,name,HeadspaceLinks.ics(e,id),'text/calendar').then(()=>od.fileLink(folder,name)).then(url=>{a.href=url;a.textContent='Add to iPhone calendar';a.classList.remove('wait');a.removeAttribute('aria-disabled')})
+  .catch(q=>{a.textContent='iPhone calendar: '+odText(q)});return a}
+async function dropEvents(){for(const f of eventFiles()){if(Date.now()-f.ts<EVENT_MS)continue;try{await od.removeFile(f.folder,f.name)}catch(e){if(e.code==='signed_out'||e.code==='network')return;continue}keepEvents(eventFiles().filter(x=>x.name!==f.name))}}
 async function calendarFile(id,e){const f=new File([HeadspaceLinks.ics(e,id)],'event.ics',{type:'text/calendar'}),phone=/iPhone|iPad|Android/.test(navigator.userAgent);
  if(phone&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(q){if(q.name==='AbortError')return}}
  const a=el('a'),url=URL.createObjectURL(f);a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
@@ -722,7 +733,7 @@ async function sync(){if(!signedIn()||syncing)return;
   if(famOn()&&fam.of!==was)how.push(await syncFamily());
   if(how.includes('busy')){again=3000;setCloud('waiting')}
   else if(how.includes('again')){again=10000;setCloud('syncing')}
-  else{cloudAt=Date.now();setCloud('ok');if(P.rev!==rev||famOn()&&!famMsg&&F.rev!==rev||jobs.put.length&&!photoMsg)again=1500;else if(jobs.del.length&&!famMsg)await dropPhotos();if(missed.size)render()}
+  else{cloudAt=Date.now();setCloud('ok');if(P.rev!==rev||famOn()&&!famMsg&&F.rev!==rev||jobs.put.length&&!photoMsg)again=1500;else if(jobs.del.length&&!famMsg)await dropPhotos();await dropEvents();if(missed.size)render()}
  }catch(e){forget();
   if(e.code==='signed_out')setCloud('expired');
   else{if(e.status===404&&od.cfg.folder){od.cfg.folder=null;od.save()}// the folder is gone: look for it again next time
