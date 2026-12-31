@@ -50,6 +50,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.15 (timers and alarms from any text) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.**
 - **v1.14 (looking up places), published 2026-12-31.** Tested only with made-up answers. To check: a real search, what it costs, and selecting words on an iPhone.
 - **v1.13 (iPhone calendar), published 2026-12-31.** The user has to try it on their iPhone.
 - **v1.12 (maps and calendar), published 2026-12-31.** To check on
@@ -240,6 +241,10 @@ Claude key.
 - **App closed or phone locked when the alarm came:** the message is shown without sound, all missed
   alarms together, unless already answered on another device.
 - `ack` and `ring` are per person: in the personal file, never in the family file.
+- **From any text (v1.15):** a length of time ("sov i 10 min") in the title, the text or a note gets a row that starts a
+  timer, as a step of its own. A clock time ("kl 14:30"), also in a step, gets a row that sets the alarm. Nothing is set
+  without a tap, because old text can be about the past. No row when a step or the alarm already has it. Same On/Off as
+  the other suggestions. `timesIn` in index.html.
 - Not tested on a real iPhone: the sound, and what happens when the phone is locked.
 
 ## Features today
