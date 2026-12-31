@@ -188,3 +188,8 @@ test('the home town follows the person, never the family file', () => {
   const a = { ...doc(raw()), home: { ts: 5, town: 'Lund' } }, b = { ...doc(raw()), home: { ts: 9, town: 'Oslo' } }, m = S.merge(a, b, T);
   assert.equal(m.home.town, 'Oslo'); assert.equal(S.fromFile(S.toFile(m)).home.town, 'Oslo'); assert.equal(S.toFile(m, 'family').home, undefined); assert.equal(S.toFile(doc(raw())).home, undefined); assert.ok(!S.same(a, b));
 });
+
+test('the shopping list connection follows the person, never the family file', () => {
+  const shop = { ts: 5, url: 'https://made-up.supabase.co', key: 'made-up-key', code: 'x' }, m = S.merge({ ...doc(raw()), shop }, doc(raw()), T);
+  assert.deepEqual(S.fromFile(S.toFile(m)).shop, shop); assert.ok(!JSON.stringify(S.toFile(m, 'family')).includes('made-up')); assert.deepEqual(S.merge(m, { ...doc(), shop: { ts: 9, none: true } }, T).shop, { ts: 9, none: true });
+});

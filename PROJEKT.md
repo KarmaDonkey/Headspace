@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.15** (timers and alarms from any text), published 2026-12-31 after the user's yes.
+- **Live: v1.16** (sums and the shopping list), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,6 +50,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.16 (sums and the shopping list), published 2026-12-31.** Tested only against a
+  made-up list. To check with the real one: connecting, and that Shoppinglist shows the things at once.
 - **v1.15 (timers and alarms from any text), published 2026-12-31.**
 - **v1.14 (looking up places), published 2026-12-31.** Tested only with made-up answers. To check: a real search, what it costs, and selecting words on an iPhone.
 - **v1.13 (iPhone calendar), published 2026-12-31.** The user has to try it on their iPhone.
@@ -84,7 +86,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
     "Maps and calendar"). v1.13: a new way to the iPhone calendar
     - v1.14 Look up a place with Claude (see "Looking up places")
     - v1.15 Timers and alarms from any text in a note (see "Alarms")
-    - v1.16, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
+    - v1.16 Sums and Add to shopping list (see their own section)
+    - v1.17, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
       list (the user's idea). Swipe right to put a note there, left archives as now; the archive is the step before
       deleting. A folded section above Archive, with a search box; alarms off; Move to list; no delete there.
       Notes in Backspace never show there, nor in its search.
@@ -125,6 +128,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - `tests/family.browser.mjs`: browser test of the family folder.
 - `onedrive.js`: Microsoft sign-in and file access, from Abroad but without `sharedWithMe`.
 - `links.js`: finds addresses in text. `photos.js`: photos on this device.
+- `sums.js`: finds and works out sums. `shopping.js`: puts things on Gemensam in Shoppinglist. Each has its own tests.
 - `ai.js`: the call to Claude, from Abroad. `vendor/`: Anthropic's SDK, bundled, with its license.
 - `manifest.json`, `icons/` (32, 180, 192, 512 px)
 - `localStorage`: `headspace.data.v1` and `headspace.ui.*.v1`. Data from the first version
@@ -227,6 +231,25 @@ Claude key.
   notes from Claude the photos go with the first. If Claude cannot sort, the photos are kept as a note.
 - Not in the backup export. Known gap: a photo that someone else added in the last moment before a note was
   made private or deleted can be left behind as a file in the family folder.
+
+## Sums and the shopping list (v1.16)
+
+- **Sums:** a row 🧮 with the whole sum and its answer; a tap writes the answer after it, or corrects the one there.
+  Plus and times always count; minus and divided by only as words or with spaces around them (11-19, 1/2). Two amounts or
+  more in a list ("Mat 150") are added up only when the note is about money. No code is run, nothing goes to Claude.
+- **Shopping list:** Gemensam in Shoppinglist (`KarmaDonkey/Shoppinglist`) is one row, `lists`, in the user's Supabase
+  project: `{ activeTrip: { stores: [{ id, name, items: [{ id, t, qty, cat, by, d }] }] }, archive, members, barcodes }`.
+  If that format changes, `shopping.js` must change too, like Gustaf. Shoppinglist fills in `cat` itself.
+- The family apps share one address, so when Shoppinglist keeps its connection in the same storage
+  (`shoppinglista-sync-v1`: url, anonKey, code) Headspace finds it and asks once. Only read, never changed. On iPhone
+  each Home Screen icon has its own storage, so both must be opened from Familjeappar for that. Not confirmed on an iPhone.
+- Otherwise the connection is what "Kopiera allt" in Shoppinglist gives. It is kept on the device and in the personal file in
+  OneDrive (`shop`), never in the family file, the export or the code. Sign out removes it from the device.
+- Saving is only done if nobody changed the row since it was read (`updated_at`), or else it reads again. Shoppinglist
+  itself saves the whole list without that check, so we look once more after 2.5 s and add again if all of it is gone.
+- Personlig lives only on the phone in Shoppinglist, so it cannot be reached: Copy as a list is for that.
+- 🛒 shows when the title or a line says handla, köp, inköp, buy and so on; under ⋯ it is always there. Nothing is
+  added without a tap. What was added is written as a note on the card.
 
 ## Alarms (v1.4)
 

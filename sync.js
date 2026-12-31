@@ -81,6 +81,13 @@
   // Where the person lives, for looking up places: { ts, town }. An empty town when it was taken away.
   const cleanHome = (v) => (v && typeof v === 'object' && num(v.ts) > 0 ? { ts: v.ts, town: str(v.town).trim().slice(0, 80) } : null);
 
+  // The connection to Shoppinglist: { ts, url, key, code }, or { ts, none }. Checked in shopping.js before it is used.
+  function cleanShop(v) {
+    if (!v || typeof v !== 'object' || !(num(v.ts) > 0)) return null;
+    if (v.none === true) return { ts: v.ts, none: true };
+    return str(v.url) && str(v.key) && str(v.code) ? { ts: v.ts, url: v.url.slice(0, 200), key: v.key.slice(0, 1000), code: v.code.slice(0, 200) } : null;
+  }
+
   // A whole, safe item from saved or imported data. null when it cannot be one.
   function clean(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
@@ -263,7 +270,7 @@
       items[id] = copy(plain(it));
       if (it.by) items[id].by = copy(it.by);
     }
-    return { items, deleted, views: mergeViews(a.views, b.views), family: newest(a.family, b.family, cleanRef), claude: newest(a.claude, b.claude, cleanClaude), home: newest(a.home, b.home, cleanHome) };
+    return { items, deleted, views: mergeViews(a.views, b.views), family: newest(a.family, b.family, cleanRef), claude: newest(a.claude, b.claude, cleanClaude), home: newest(a.home, b.home, cleanHome), shop: newest(a.shop, b.shop, cleanShop) };
   }
 
   // Schema 2: the personal file of someone with a family folder, or a family file with a shared Claude key.
@@ -275,6 +282,7 @@
     if (out.items.some((it) => it.photos)) out.schema = 3;
     if (out.items.some((it) => it.places)) out.schema = 4;
     const home = fam ? null : cleanHome(doc.home); if (home) out.home = home;
+    const shop = fam ? null : cleanShop(doc.shop); if (shop) out.shop = shop;
     if (ref) { out.views = mergeViews(doc.views); out.family = ref; }
     if (claude) out.claude = claude;
     return out;
@@ -296,7 +304,7 @@
     const two = data.schema > 1, family = two && kind === 'personal' ? cleanRef(data.family) : null, claude = two && kind === 'family' ? cleanClaude(data.claude) : null;
     if (data.schema === 2 && !family && !claude) fail('bad_file');
     if (family && data.views && typeof data.views === 'object') for (const [id, v] of Object.entries(data.views)) if (goodId(id) && v && typeof v === 'object') views[id] = viewOf(v);
-    return { items, deleted: stamps(data.deleted), views, family, claude, home: kind === 'personal' ? cleanHome(data.home) : null };
+    return { items, deleted: stamps(data.deleted), views, family, claude, home: kind === 'personal' ? cleanHome(data.home) : null, shop: kind === 'personal' ? cleanShop(data.shop) : null };
   }
 
   // Puts back what this device knows about its own alarms (rang: nothing more to show).
@@ -326,5 +334,5 @@
     return it;
   }
 
-  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef, cleanHome, due, answered, modified, cleanClaude };
+  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef, cleanHome, cleanShop, due, answered, modified, cleanClaude };
 })();

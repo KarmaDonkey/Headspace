@@ -120,6 +120,7 @@ a.call{overflow-wrap:anywhere}a.call.wait{pointer-events:none;opacity:.6}#list .
 #linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
 #linkmenu.form{justify-content:flex-start}#linkmenu.form .sheet{border-radius:0 0 16px 16px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
 #linkmenu label{display:block;color:var(--dim);font-size:13px;padding-top:8px}#linkmenu label.pick{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:16px;line-height:24px;padding:12px 0;border-top:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere}#linkmenu .pick input{width:20px;height:20px;margin:2px 0;flex:none}
+#linkmenu select{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}#linkmenu .pick.off{opacity:.5}
 #linkmenu input:not([type=checkbox]){width:100%;font-size:16px;min-height:44px}#linkmenu button small{display:block;font-weight:400;font-size:13px;color:var(--dim);line-height:18px}#linkmenu button.two{line-height:22px;padding:10px 0}
 #list .card .spot summary{line-height:32px;font-weight:700}#list .card .spot .line{line-height:32px;white-space:pre-line;overflow-wrap:anywhere}#list .card .spot .acts{display:flex;gap:24px;height:32px;margin:0}#list .card .spot .acts button{height:32px;min-height:32px;margin:0;padding:0;line-height:32px}
 #pickbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:8;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:12px 18px;border:0;border-radius:14px;background:#353241;color:#cbb8ff;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.3)}
@@ -172,7 +173,7 @@ body.dark .fold::after{background:#6a5a9e}
 <section class="card" id="linkset"><h2>Links</h2>
  <div class="dim">Web addresses, e-mail addresses and phone numbers in your notes. Collected: one row for each, under the text. In the text: tap one where it stands to open, copy or edit it.</div>
  <div class="acts" role="group" aria-label="Links"><button data-links="">Collected</button><button data-links="text">In the text</button></div>
- <div class="dim">Suggest maps for addresses and places, the calendar for dates and alarms, and timers and alarms for times.</div>
+ <div class="dim">Suggest maps for addresses and places, the calendar for dates and alarms, timers and alarms for times, answers to sums, and the shopping list for things to buy.</div>
  <div class="acts" role="group" aria-label="Suggestions"><button data-suggest="yes">On</button><button data-suggest="no">Off</button></div>
 </section>
 <section class="card" id="cloud"><h2>OneDrive</h2>
@@ -199,6 +200,13 @@ body.dark .fold::after{background:#6a5a9e}
  <div id="townRow"><label class="dim" for="town">Home town, for looking up places</label><input type="text" id="town" placeholder="E.g. Umeå" autocomplete="address-level2"></div>
  <div class="acts"><button id="claudeLook">Look for the key again</button><button id="claudeShare"></button></div>
 </section>
+<section class="card" id="shop"><h2>Shopping list</h2>
+ <div class="dim" id="shopText"></div>
+ <input type="password" id="shopPaste" aria-label="Paste the connection from Shoppinglist" placeholder="Paste the connection here" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+ <div class="acts"><button id="shopFound">Use the list in Shoppinglist</button></div>
+ <div class="acts"><button id="shopOn">Connect</button><button id="shopOff">Disconnect</button></div>
+ <div id="shopMsg" class="dim" role="status"></div>
+</section>
 <section class="card" id="backup"><h2>Backup</h2>
  <div class="dim">Export everything, also archived and hidden items. The copy is not encrypted, so keep it somewhere private. Photos are not in it: they stay in OneDrive.</div>
  <div class="acts"><button id="exportFile">Export to file</button><button id="exportText">Copy as text</button></div>
@@ -217,11 +225,14 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="sync.js"></script>
 <script src="links.js"></script>
 <script src="photos.js"></script>
+<script src="sums.js"></script>
+<script src="shopping.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.15';
+const APP_VERSION='1.16';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.16','31 Dec 2026',['Sums: write "150 plus 75 plus 10" and tap the row to put the answer in the note. Amounts written as a list are added up when the note is about expenses.','Add to shopping list: a note with things to buy can put them on Gemensam in Shoppinglist. Connect it once: tap 🛒, or Settings, Shopping list.']],
  ['1.15','31 Dec 2026',['Timers and alarms from what you write in an old note too: "sleep for 10 min" or "at 14:30" in the title, the text or a note gets a row to tap. Nothing is set until you tap it.']],
  ['1.14','31 Dec 2026',['Look up a place with Claude: tap 🔎 Look up on a place you wrote about, choose the right one, and choose what to save: address, phone, opening hours and web page.','Settings, Claude: write your home town once, so Claude knows where to look.','Missed a name? Tap the text, select the words and tap Look up. Or tap ⋯ and Look up a place.']],
  ['1.13','31 Dec 2026',['Add to calendar has a new way to open the iPhone calendar. It needs you to be signed in with Microsoft.']],
@@ -240,7 +251,7 @@ const VERSIONS=[
  ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',home:'headspace.home.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',home:'headspace.home.v1',shop:'headspace.shop.v1',shopStore:'headspace.ui.shopStore.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
@@ -294,7 +305,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
   const bell=ringRow(it);if(bell)c.append(bell);
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v),false,it.created));
   for(const x of rowsFor(it))c.append(linkRow(it,x));
-  for(const r of timeRows(it))c.append(r);
+  for(const r of [...timeRows(it),...sumRows(it),...shopRow(it)])c.append(r);
   for(const p of placesOf(it))c.append(spotRow(it,p));
   if(photosOf(it).length){const r=el('div','photos');photosOf(it).forEach((p,i)=>r.append(thumbOf(it,p,i)));c.append(r)}
   it.steps.forEach(s=>{const r=stepRow(it.id,s);
@@ -361,6 +372,7 @@ function editor(it){const d=editing[it.id],c=el('div','card editing'),line=(f,on
  if(it.note)c.append(field('textarea',it.id+'-text',d,'note','Text'));
  d.notes.forEach((nt,n)=>c.append(line(field('input',it.id+'-n'+n,nt,'text','Note'),()=>d.notes.splice(n,1))));
  if(claudeKey()){const lk=el('button','','🔎 Look up a place');lk.onclick=()=>{applyEdit(it.id,d);askPlace(it.id,{name:''})};c.append(lk)}
+ const bu=el('button','','🛒 Add to shopping list');bu.onclick=()=>{applyEdit(it.id,d);toShop(it.id,true)};c.append(bu);
  if(famOn()&&(!it.shared||it.by&&it.by.id===myId())){const sh=el('button','',it.shared?'Make private':'Share with the family');
   sh.onclick=()=>{if(!confirm(it.shared?'Make this note private? It disappears for the others. You keep it.':'Share this note with the family? Everyone in the family folder can read and change it, also its notes and history.'))return;
    const was=it.shared;applyEdit(it.id,d);if(was)unshare(it.id);else share(it.id)};c.append(sh)}
@@ -522,6 +534,64 @@ function timeRows(it){if(!suggest)return[];return timesIn(it).map(x=>{const r=el
   if(x.min){let s=now.steps.find(q=>low(q.t)===low(x.t));if(!s){s=step(x.t);now.steps.push(s)}s.done=false;s.end=Date.now()+s.min*60000;s.rang=false;if(now.shared)now.ring='yes';save(now);return}
   const at=clock(x.line)||x.at,had=now.at;if(had>Date.now()&&!confirm('Replace the alarm at '+soon(had)+' with '+soon(at)+'?'))return;
   now.at=at;now.rang=false;if(now.shared)now.ring='yes';save(now);undoBar('Alarm set: '+soon(at),()=>{const q=items[it.id];if(!q||q.at!==at)return;q.at=had>Date.now()?had:0;save(q)},6000)};return r})}
+// ---- Sums (sums.js): a row with the answer. A tap writes it after the sum, or corrects the one that is there. ----
+const partsOf=it=>[{get:()=>it.title,set:v=>it.title=v},{get:()=>it.note||'',set:v=>it.note=v},...it.steps.filter(s=>!s.done).map(s=>({step:true,get:()=>s.t,set:v=>s.t=v})),...(it.log||[]).filter(e=>e.note).map(e=>({get:()=>e.text,set:v=>e.text=v}))];
+const notSums=text=>HeadspaceLinks.find(text).filter(x=>x.kind!=='find').map(x=>[x.index,x.index+x.text.length]);
+const TOTAL=/^(?:Sum|Summa): /,MONEY=/utgift|kostnad|summa|expense|\bcosts?\b|\btotal|\d\s?(?:kr|kronor|sek|:-|€|\$)(?![\p{L}\d])/iu;
+// Lines such as "Mat 150" and "Buss 75", when the note is about money: what they come to, and the line where that is written.
+function totalOf(it){const lines=[...(it.note||'').split('\n'),...it.steps.map(s=>s.t)],old=lines.find(l=>TOTAL.test(l)),rest=lines.filter(l=>l.trim()&&!TOTAL.test(l));if(!MONEY.test([it.title,...rest].join('\n')))return null;
+ const got=rest.map(l=>HeadspaceSums.amount(l,notSums(l))).filter(Boolean),units=[...new Set(got.map(a=>a.unit.toLowerCase()).filter(Boolean))];if(got.length<2||units.length>1)return null;
+ const text=(/utgift|kostnad|summa|\bkr\b/i.test([it.title,...rest].join('\n'))?'Summa: ':'Sum: ')+HeadspaceSums.write(got.reduce((s,a)=>s+a.value,0),{unit:units[0]||'',dot:got.some(a=>a.dot)});return{text,old}}
+function sumRows(it){if(!suggest)return[];const out=[],row=(text,go)=>{const r=el('div','step'),b=el('button','asLink','🧮 '+text);b.onclick=()=>{const now=items[it.id];if(now){go(now);save(now)}};r.append(b);out.push(r)};
+ partsOf(it).forEach((p,n)=>{const text=p.get();for(const x of HeadspaceSums.find(text,notSums(text))){if(x.now&&x.now.right)continue;
+  row(x.show+' = '+x.answer+(x.now?' (change)':''),now=>{const q=partsOf(now)[n];if(!q||q.get()!==text)return;const eq=/^\s*=(?!\s*-?\d)/.exec(text.slice(x.end));q.set(x.now?text.slice(0,x.now.index)+x.answer+text.slice(x.now.end):text.slice(0,x.end)+' = '+x.answer+text.slice(x.end+(eq?eq[0].length:0)))})}});
+ const t=totalOf(it);if(t&&t.old!==t.text)row(t.text+(t.old?' (change)':''),now=>{const l=(now.note||'').split('\n').filter(x=>x!==t.old);now.note=[...l.filter((x,i)=>x||i<l.length-1),t.text].join('\n')});return out.slice(0,5)}
+// ---- Things to buy go to the shared list in the app Shoppinglist (shopping.js), only after a tap. ----
+let shop=null;try{shop=HeadspaceShopping.clean(JSON.parse(localStorage.getItem(KEYS.shop)))}catch(e){}
+const shopOn=()=>!!shop&&!shop.none,CART='🛒 ';
+// The family apps share one address. Opened from the same place, such as Familjeappar, Headspace can read (never change) the connection Shoppinglist keeps on this device.
+function foundShop(){try{const v=JSON.parse(localStorage.getItem('shoppinglista-sync-v1'));return v?HeadspaceShopping.clean({ts:1,url:v.url,key:v.anonKey,code:v.code}):null}catch(e){return null}}
+async function connectShop(c){try{await HeadspaceShopping.read(c)}catch(e){return shopError(e)}keepShop({...c,ts:Math.max(Date.now(),(shop?shop.ts:0)+1)});rev++;syncSoon();return''}
+function keepShop(v){shop=v;try{v?localStorage.setItem(KEYS.shop,JSON.stringify(v)):localStorage.removeItem(KEYS.shop)}catch(e){}showShop()}
+function showShop(){$('shopText').textContent=shopOn()?'Connected to Gemensam in Shoppinglist. Things you add are seen by everyone who shares that list.':'Put things from a note on Gemensam in Shoppinglist. '+(foundShop()?'Your list was found on this device: tap Use the list in Shoppinglist.':'If you open both apps from Familjeappar, the list is found by itself. Or open ⚙ in Shoppinglist, tap Kopiera allt, and paste it here.');$('shopPaste').hidden=$('shopOn').hidden=shopOn();$('shopOff').hidden=!shopOn();$('shopFound').hidden=shopOn()||!foundShop()}
+const shopError=e=>({network:'No contact with the shopping list. Check the internet connection.',refused:'The shopping list did not accept the connection. Copy it again in Shoppinglist.',no_list:'The shopping list was not found. Open Shoppinglist and check that it is connected.',unknown_form:'The shopping list looks different from what Headspace knows. Nothing was changed.',busy:'Someone else is changing the shopping list right now. Try again.'}[e&&e.code]||'The shopping list did not answer as it should. Try again later.');
+// all: the person asked for it, so every open step counts, or else the lines of the text, or the title.
+function shopThings(it,all){const H=HeadspaceShopping,open=it.steps.filter(s=>!s.done).map(s=>s.t),lines=[...open,...(it.note||'').split('\n')].filter(l=>l.trim()&&!TOTAL.test(l)),titled=H.TITLE.test(it.title);
+ let from=titled||all?(open.length?open:lines):lines.filter(l=>H.BUY.test(l));if(!from.length&&(all||H.BUY.test(it.title)))from=[it.title];
+ return from.map(H.thing).filter(Boolean)}
+const sentTo=it=>(it.log||[]).filter(e=>e.note&&e.text.startsWith(CART)).flatMap(e=>e.text.slice(e.text.indexOf(':')+1).split(',')).map(low);
+function shopRow(it){if(!suggest)return[];const sent=sentTo(it),left=shopThings(it).filter(t=>!sent.some(s=>s===low(t.t)||low(t.t).startsWith(s+' ')));if(!left.length)return[];
+ const r=el('div','step'),b=el('button','asLink','🛒 Add to shopping list');b.onclick=()=>toShop(it.id);r.append(b);return[r]}
+async function toShop(id,all){const it=items[id];if(!it)return;const H=HeadspaceShopping,sent=sentTo(it),things=shopThings(it,all),copy=['Copy as a list',(b,close)=>navigator.clipboard.writeText(things.map(t=>t.t+(t.qty?', '+t.qty:'')).join('\n')).then(()=>{b.textContent='Copied';setTimeout(close,700)},()=>b.textContent='Could not copy'),'stay'];
+ if(!things.length){menu('There is nothing to buy in this note.',[]);return}
+ const found=shopOn()?null:foundShop();
+ if(found){menu('Use the list in Shoppinglist? Headspace found Gemensam on this device. You only do this once.',[['Connect',async()=>{const bad=await connectShop(found);if(bad)menu(bad,[['Try again',()=>toShop(id,all)],copy]);else toShop(id,all)}],copy]);return}
+ if(!shopOn()){menu('Headspace is not connected to Shoppinglist yet. You do it once, in Settings.',[['Open Settings',()=>{page('settings',true,'settingsTitle');$('shop').scrollIntoView()}],copy]);return}
+ let gone=false;const w=sheet('Getting your shopping list…',null,()=>gone=true);if(!w)return;w.button('Cancel',w.leave);let stores;
+ try{stores=H.storesOf((await H.read(shop)).data)}catch(e){if(gone)return;w.close();menu(shopError(e),[['Try again',()=>toShop(id,all)],copy]);return}
+ if(gone)return;w.close();const s=sheet('Add these to your shopping list?');if(!s)return;
+ // The shop that is named in the note comes first, then the one used last.
+ const text=[it.title,it.note,...it.steps.map(x=>x.t),...placesOf(it).map(p=>p.name)].join('\n'),named=n=>new RegExp('(?<![\\p{L}\\d])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\d])','iu').test(text);
+ let last='';try{last=localStorage.getItem(KEYS.shopStore)||''}catch(e){}
+ const known=stores.map(x=>x.name).sort((a,b)=>a.localeCompare(b,'sv')),said=(HeadspaceLinks.find(it.title).find(x=>x.kind==='find')||{}).text||'',hit=known.filter(named).sort((a,b)=>b.length-a.length)[0];
+ if(!hit&&said&&!known.some(n=>low(n)===low(said)))known.unshift(H.tidy(said));
+ const lab=el('label','','Shop'),pickShop=el('select'),other=el('input');for(const n of known){const o=el('option','',n);o.value=n;pickShop.append(o)}const more=el('option','','Another shop…');more.value='';pickShop.append(more);
+ pickShop.value=hit||(said?known.find(n=>low(n)===low(said)):known.find(n=>n===last))||known[0]||'';other.type='text';other.placeholder='Name of the shop';other.setAttribute('aria-label','Name of the shop');lab.append(pickShop);s.box.append(lab,other);
+ const box=el('div');s.box.append(box);let picks=[];const store=()=>pickShop.value||other.value.trim();
+ const show=()=>{const was=new Map(picks.map(p=>[p.raw,p.b.checked]));other.hidden=!!pickShop.value;const have=(stores.find(x=>low(x.name)===low(store()))||{items:[]}).items.map(low);box.textContent='';picks=[];
+  for(const t of things){const name=store()?H.without(t.t,store()):t.t,on=have.includes(low(name)),l=el('label','pick'+(on?' off':'')),b=el('input');b.type='checkbox';b.disabled=on;b.checked=!on&&(was.has(t)?was.get(t):!sent.includes(low(name)));l.append(b,el('span','',name+(t.qty?', '+t.qty:'')+(on?' (already on the list)':'')));box.append(l);picks.push({raw:t,b,t:name,qty:t.qty})}};
+ pickShop.onchange=show;other.onchange=show;show();
+ s.button('Add',async b=>{const n=store(),go=picks.filter(p=>p.b.checked&&!p.b.disabled);if(!n){other.focus();return}if(!go.length)return;b.disabled=true;b.textContent='Adding…';
+  try{const added=await H.add(shop,n,go,(od&&od.cfg.name||'').split(' ')[0]||'Headspace');try{localStorage.setItem(KEYS.shopStore,n)}catch(e){}s.close();const now=items[id];
+   if(added.length&&now){now.log=[...(now.log||[]),{ts:Date.now(),note:true,text:CART+'Added to '+H.tidy(n)+': '+added.join(', ')}];save(now)}undoBar(added.length?'Added '+added.length+' to '+H.tidy(n):'Already on the list',null,5000)}
+  catch(e){b.disabled=false;b.textContent='Try again';msg.textContent=shopError(e)}});
+ const msg=el('div','what');msg.setAttribute('role','status');s.box.append(msg);s.button(copy[0],b=>copy[1](b,s.close));s.button('Cancel',s.close)}
+$('shopOn').onclick=async()=>{const c=HeadspaceShopping.decode($('shopPaste').value);if(!c){$('shopMsg').textContent='That is not a connection from Shoppinglist. Tap Kopiera allt there, and paste it here.';return}
+ useShop(c)};
+const useShop=async c=>{$('shopMsg').textContent='Connecting…';const bad=await connectShop(c);$('shopMsg').textContent=bad;if(!bad)$('shopPaste').value=''};
+$('shopFound').onclick=()=>{const c=foundShop();if(c)useShop(c);else showShop()};
+$('shopOff').onclick=()=>{keepShop({ts:Math.max(Date.now(),(shop?shop.ts:0)+1),none:true});$('shopMsg').textContent='Disconnected. The shopping list itself is not changed.';rev++;syncSoon()};
+showShop();
 // ---- Places looked up with Claude. Only the name, its line and the area are sent, and only after a tap. ----
 let home=null;try{home=HeadspaceSync.cleanHome(JSON.parse(localStorage.getItem(KEYS.home)))}catch(e){}
 const town=()=>home&&home.town||'',placesOf=it=>it.places||[],low=t=>String(t||'').trim().toLowerCase(),known=(it,name)=>placesOf(it).some(p=>[low(p.q),low(p.name)].includes(low(name)));
@@ -732,7 +802,7 @@ function commit(next){items=next;saved={};for(const it of Object.values(items))s
 function personalDoc(){const own={},views=famOn()?{...fam.views}:{};
  for(const it of Object.values(items)){if(!it.shared||fam.pending[it.id])own[it.id]=it;if(it.shared)views[it.id]=HeadspaceSync.viewOf(it)}
  for(const id of Object.keys(fam.deleted))delete views[id];
- return{items:own,deleted,views,family:fam.ref,home}}
+ return{items:own,deleted,views,family:fam.ref,home,shop}}
 // theirs: a private note here with an id from the family file was shared on another device.
 // left: notes that just left the personal file. If they were shared, late changes made here still count.
 let justLeft={};
@@ -742,7 +812,7 @@ function setRef(ref){const of=ref&&!ref.none?ref.driveId+'/'+ref.id:'';
  if(of!==fam.of){for(const it of Object.values(items))if(it.shared){if(fam.pending[it.id]){queue(photosOf(it));delete it.shared;delete it.by;saved[it.id]=JSON.stringify(it)}else{for(const p of photosOf(it))HeadspacePhotos.del(p.id).catch(()=>{});delete items[it.id];delete saved[it.id]}}
   fam={ref,of,deleted:{},views:{},pending:{}};F.known=null;F.rev=-1;famMsg=''}
  fam.ref=ref}
-function takePersonal(m){if(m.home&&JSON.stringify(m.home)!==JSON.stringify(home))keepHome(m.home);const now=Date.now(),moved=JSON.stringify(m.family)!==JSON.stringify(fam.ref);if(moved)setRef(m.family);
+function takePersonal(m){if(m.home&&JSON.stringify(m.home)!==JSON.stringify(home))keepHome(m.home);if(m.shop&&JSON.stringify(m.shop)!==JSON.stringify(shop))keepShop(HeadspaceShopping.clean(m.shop)||shop);const now=Date.now(),moved=JSON.stringify(m.family)!==JSON.stringify(fam.ref);if(moved)setRef(m.family);
  if(!moved&&HeadspaceSync.same(personalDoc(),m)){deleted=m.deleted;backup();return}
  deleted=m.deleted;fam.views=m.views;const next={};
  for(const it of Object.values(items))if(!it.shared&&!m.items[it.id])justLeft[it.id]=it;
@@ -800,7 +870,7 @@ async function sync(){if(!signedIn()||syncing)return;
   const c=od.cfg;
   if(c.lastAccountId&&c.lastAccountId!==c.accountId){
    if(Object.keys(items).length&&!confirm('This is another Microsoft account than last time. Add the private notes on this device to '+(c.account||'this account')+'?'+(famOn()?' Shared notes leave this device, but stay in the family folder.':''))){c.accountId=null;od.signOut();forget();setCloud('off');return}
-   setRef(null);jobs={put:[],del:[]};queue(Object.values(items).flatMap(photosOf));commit(items);setOwnKey('');keyLooked=false}
+   setRef(null);jobs={put:[],del:[]};queue(Object.values(items).flatMap(photosOf));commit(items);setOwnKey('');keepShop(null);keyLooked=false}
   c.lastAccountId=c.accountId;od.save();
   if(!keyLooked)await lookForKey().catch(e=>{if(e.code==='signed_out'||e.code==='network')throw e});
   if(!c.folder){c.folder=await od.ownFolder(FOLDER);od.save()}
@@ -866,7 +936,7 @@ async function startCloud(){try{const m=await import('./onedrive.js');odText=m.e
  showCloud();sync()}
 $('signin').onclick=$('signin2').onclick=()=>{$('status').textContent='Opening Microsoft…';od.startLogin().catch(()=>setCloud('off','Could not start the sign-in. Try again.'))};
 $('syncNow').onclick=()=>{forget();sync()};
-$('signOut').onclick=()=>{if(!confirm('Sign out? Your notes stay on this device and in OneDrive, but stop syncing.'))return;od.signOut();forget();setOwnKey('');keyLooked=false;clearTimeout(syncTimer);setCloud('off')};
+$('signOut').onclick=()=>{if(!confirm('Sign out? Your notes stay on this device and in OneDrive, but stop syncing.'))return;od.signOut();forget();setOwnKey('');keepShop(null);keyLooked=false;clearTimeout(syncTimer);setCloud('off')};
 addEventListener('online',()=>syncSoon(500));addEventListener('offline',()=>{if(signedIn())setCloud('offline')});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'||P.rev!==rev)sync()});
 setInterval(()=>{if(document.visibilityState==='visible'&&!busy()&&cloud!=='error')sync()},60000);
@@ -883,7 +953,7 @@ document.querySelectorAll('[data-suggest]').forEach(b=>b.onclick=()=>{suggest=b.
 document.querySelectorAll('[data-links]').forEach(b=>b.onclick=()=>{linkStyle=b.dataset.links;try{localStorage.setItem(KEYS.links,linkStyle)}catch(e){}linkButtons();render()});linkButtons();
 // ---- Settings and About ----
 function page(id,open,focus){$(id).hidden=!open;document.body.style.overflow=$('settings').hidden?'':'hidden';if(open)$(id).scrollTop=0;$(focus).focus({preventScroll:true})}
-$('gear').onclick=()=>page('settings',true,'settingsTitle');$('settingsDone').onclick=()=>page('settings',false,'gear');
+$('gear').onclick=()=>{showShop();page('settings',true,'settingsTitle')};$('settingsDone').onclick=()=>page('settings',false,'gear');
 $('openAbout').onclick=()=>page('about',true,'aboutTitle');$('aboutBack').onclick=()=>page('about',false,'openAbout');
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('about').hidden)$('aboutBack').click();else if(!$('settings').hidden)$('settingsDone').click()});
 $('version').textContent='v'+APP_VERSION;
