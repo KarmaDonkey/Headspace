@@ -230,9 +230,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="shopping.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.17';
+const APP_VERSION='1.18';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.18','31 Dec 2026',['Amounts in ordinary text are added up too: "Glass 50 kr, beer 10 kr" gets a row with 60 kr, also in notes. A tap puts the answer in the text.']],
  ['1.17','31 Dec 2026',['Memories: swipe a note to the right to keep it without having it in the list. You find it under Memories, above the archive, and can search there. Swiping left still archives.','The shopping list connects by itself when Shoppinglist is found on the device. + New shop writes in a shop that is not in the list.']],
  ['1.16','31 Dec 2026',['Sums: write "150 plus 75 plus 10" and tap the row to put the answer in the note. Amounts written as a list are added up when the note is about expenses.','Add to shopping list: a note with things to buy can put them on Gemensam in Shoppinglist. Connect it once: tap 🛒, or Settings, Shopping list.']],
  ['1.15','31 Dec 2026',['Timers and alarms from what you write in an old note too: "sleep for 10 min" or "at 14:30" in the title, the text or a note gets a row to tap. Nothing is set until you tap it.']],
@@ -553,14 +554,16 @@ function timeRows(it){if(!suggest)return[];return timesIn(it).map(x=>{const r=el
 // ---- Sums (sums.js): a row with the answer. A tap writes it after the sum, or corrects the one that is there. ----
 const partsOf=it=>[{get:()=>it.title,set:v=>it.title=v},{get:()=>it.note||'',set:v=>it.note=v},...it.steps.filter(s=>!s.done).map(s=>({step:true,get:()=>s.t,set:v=>s.t=v})),...(it.log||[]).filter(e=>e.note).map(e=>({get:()=>e.text,set:v=>e.text=v}))];
 const notSums=text=>HeadspaceLinks.find(text).filter(x=>x.kind!=='find').map(x=>[x.index,x.index+x.text.length]);
-const TOTAL=/^(?:Sum|Summa): /,MONEY=/utgift|kostnad|summa|expense|\bcosts?\b|\btotal|\d\s?(?:kr|kronor|sek|:-|€|\$)(?![\p{L}\d])/iu;
+const ABOUT=/utgift|kostnad|expense/i,TOTAL=/^(?:Sum|Summa): /,MONEY=/utgift|kostnad|summa|expense|\bcosts?\b|\btotal|\d\s?(?:kr|kronor|sek|:-|€|\$)(?![\p{L}\d])/iu;
 // Lines such as "Mat 150" and "Buss 75", when the note is about money: what they come to, and the line where that is written.
 function totalOf(it){const lines=[...(it.note||'').split('\n'),...it.steps.map(s=>s.t)],old=lines.find(l=>TOTAL.test(l)),rest=lines.filter(l=>l.trim()&&!TOTAL.test(l));if(!MONEY.test([it.title,...rest].join('\n')))return null;
  const got=rest.map(l=>HeadspaceSums.amount(l,notSums(l))).filter(Boolean),units=[...new Set(got.map(a=>a.unit.toLowerCase()).filter(Boolean))];if(got.length<2||units.length>1)return null;
  const text=(/utgift|kostnad|summa|\bkr\b/i.test([it.title,...rest].join('\n'))?'Summa: ':'Sum: ')+HeadspaceSums.write(got.reduce((s,a)=>s+a.value,0),{unit:units[0]||'',dot:got.some(a=>a.dot)});return{text,old}}
 function sumRows(it){if(!suggest)return[];const out=[],row=(text,go)=>{const r=el('div','step'),b=el('button','asLink','🧮 '+text);b.onclick=()=>{const now=items[it.id];if(now){go(now);save(now)}};r.append(b);out.push(r)};
  partsOf(it).forEach((p,n)=>{const text=p.get();for(const x of HeadspaceSums.find(text,notSums(text))){if(x.now&&x.now.right)continue;
-  row(x.show+' = '+x.answer+(x.now?' (change)':''),now=>{const q=partsOf(now)[n];if(!q||q.get()!==text)return;const eq=/^\s*=(?!\s*-?\d)/.exec(text.slice(x.end));q.set(x.now?text.slice(0,x.now.index)+x.answer+text.slice(x.now.end):text.slice(0,x.end)+' = '+x.answer+text.slice(x.end+(eq?eq[0].length:0)))})}});
+  row(x.show+' = '+x.answer+(x.now?' (change)':''),now=>{const q=partsOf(now)[n];if(!q||q.get()!==text)return;const eq=/^\s*=(?!\s*-?\d)/.exec(text.slice(x.end));q.set(x.now?text.slice(0,x.now.index)+x.answer+text.slice(x.now.end):text.slice(0,x.end)+' = '+x.answer+text.slice(x.end+(eq?eq[0].length:0)))})}
+  let start=0;for(const line of text.split('\n')){const at=start,skip=notSums(text).map(([a,b])=>[Math.max(0,a-at),Math.min(line.length,b-at)]).filter(([a,b])=>a<b),x=HeadspaceSums.prose(line,skip,ABOUT.test(it.title));start+=line.length+1;
+   if(x&&!x.right&&!TOTAL.test(line))row(x.show+' = '+x.answer+(x.now?' (change)':''),now=>{const q=partsOf(now)[n];if(q&&q.get()===text)q.set(text.slice(0,at+x.from)+x.put+text.slice(at+x.to))})}});
  const t=totalOf(it);if(t&&t.old!==t.text)row(t.text+(t.old?' (change)':''),now=>{const l=(now.note||'').split('\n').filter(x=>x!==t.old);now.note=[...l.filter((x,i)=>x||i<l.length-1),t.text].join('\n')});return out.slice(0,5)}
 // ---- Things to buy go to the shared list in the app Shoppinglist (shopping.js), only after a tap. ----
 let shop=null;try{shop=HeadspaceShopping.clean(JSON.parse(localStorage.getItem(KEYS.shop)))}catch(e){}
