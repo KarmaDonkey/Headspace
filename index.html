@@ -203,6 +203,7 @@ body.dark .fold::after{background:#6a5a9e}
 <section class="card" id="shop"><h2>Shopping list</h2>
  <div class="dim" id="shopText"></div>
  <input type="password" id="shopPaste" aria-label="Paste the connection from Shoppinglist" placeholder="Paste the connection here" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+ <div class="acts"><button id="shopFound">Use the list in Shoppinglist</button></div>
  <div class="acts"><button id="shopOn">Connect</button><button id="shopOff">Disconnect</button></div>
  <div id="shopMsg" class="dim" role="status"></div>
 </section>
@@ -231,7 +232,7 @@ body.dark .fold::after{background:#6a5a9e}
 const APP_VERSION='1.16';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
- ['1.16','31 Dec 2026',['Sums: write "150 plus 75 plus 10" and tap the row to put the answer in the note. Amounts written as a list are added up when the note is about expenses.','Add to shopping list: a note with things to buy can put them on Gemensam in Shoppinglist. Connect it once under Settings, Shopping list.']],
+ ['1.16','31 Dec 2026',['Sums: write "150 plus 75 plus 10" and tap the row to put the answer in the note. Amounts written as a list are added up when the note is about expenses.','Add to shopping list: a note with things to buy can put them on Gemensam in Shoppinglist. Connect it once: tap 🛒, or Settings, Shopping list.']],
  ['1.15','31 Dec 2026',['Timers and alarms from what you write in an old note too: "sleep for 10 min" or "at 14:30" in the title, the text or a note gets a row to tap. Nothing is set until you tap it.']],
  ['1.14','31 Dec 2026',['Look up a place with Claude: tap 🔎 Look up on a place you wrote about, choose the right one, and choose what to save: address, phone, opening hours and web page.','Settings, Claude: write your home town once, so Claude knows where to look.','Missed a name? Tap the text, select the words and tap Look up. Or tap ⋯ and Look up a place.']],
  ['1.13','31 Dec 2026',['Add to calendar has a new way to open the iPhone calendar. It needs you to be signed in with Microsoft.']],
@@ -548,8 +549,11 @@ function sumRows(it){if(!suggest)return[];const out=[],row=(text,go)=>{const r=e
 // ---- Things to buy go to the shared list in the app Shoppinglist (shopping.js), only after a tap. ----
 let shop=null;try{shop=HeadspaceShopping.clean(JSON.parse(localStorage.getItem(KEYS.shop)))}catch(e){}
 const shopOn=()=>!!shop&&!shop.none,CART='🛒 ';
+// The family apps share one address. Opened from the same place, such as Familjeappar, Headspace can read (never change) the connection Shoppinglist keeps on this device.
+function foundShop(){try{const v=JSON.parse(localStorage.getItem('shoppinglista-sync-v1'));return v?HeadspaceShopping.clean({ts:1,url:v.url,key:v.anonKey,code:v.code}):null}catch(e){return null}}
+async function connectShop(c){try{await HeadspaceShopping.read(c)}catch(e){return shopError(e)}keepShop({...c,ts:Math.max(Date.now(),(shop?shop.ts:0)+1)});rev++;syncSoon();return''}
 function keepShop(v){shop=v;try{v?localStorage.setItem(KEYS.shop,JSON.stringify(v)):localStorage.removeItem(KEYS.shop)}catch(e){}showShop()}
-function showShop(){$('shopText').textContent=shopOn()?'Connected to Gemensam in Shoppinglist. Things you add are seen by everyone who shares that list.':'Put things from a note on Gemensam in Shoppinglist. In Shoppinglist, open ⚙ and tap Kopiera allt. Then paste it here.';$('shopPaste').hidden=$('shopOn').hidden=shopOn();$('shopOff').hidden=!shopOn()}
+function showShop(){$('shopText').textContent=shopOn()?'Connected to Gemensam in Shoppinglist. Things you add are seen by everyone who shares that list.':'Put things from a note on Gemensam in Shoppinglist. '+(foundShop()?'Your list was found on this device: tap Use the list in Shoppinglist.':'If you open both apps from Familjeappar, the list is found by itself. Or open ⚙ in Shoppinglist, tap Kopiera allt, and paste it here.');$('shopPaste').hidden=$('shopOn').hidden=shopOn();$('shopOff').hidden=!shopOn();$('shopFound').hidden=shopOn()||!foundShop()}
 const shopError=e=>({network:'No contact with the shopping list. Check the internet connection.',refused:'The shopping list did not accept the connection. Copy it again in Shoppinglist.',no_list:'The shopping list was not found. Open Shoppinglist and check that it is connected.',unknown_form:'The shopping list looks different from what Headspace knows. Nothing was changed.',busy:'Someone else is changing the shopping list right now. Try again.'}[e&&e.code]||'The shopping list did not answer as it should. Try again later.');
 // all: the person asked for it, so every open step counts, or else the lines of the text, or the title.
 function shopThings(it,all){const H=HeadspaceShopping,open=it.steps.filter(s=>!s.done).map(s=>s.t),lines=[...open,...(it.note||'').split('\n')].filter(l=>l.trim()&&!TOTAL.test(l)),titled=H.TITLE.test(it.title);
@@ -560,6 +564,8 @@ function shopRow(it){if(!suggest)return[];const sent=sentTo(it),left=shopThings(
  const r=el('div','step'),b=el('button','asLink','🛒 Add to shopping list');b.onclick=()=>toShop(it.id);r.append(b);return[r]}
 async function toShop(id,all){const it=items[id];if(!it)return;const H=HeadspaceShopping,sent=sentTo(it),things=shopThings(it,all),copy=['Copy as a list',(b,close)=>navigator.clipboard.writeText(things.map(t=>t.t+(t.qty?', '+t.qty:'')).join('\n')).then(()=>{b.textContent='Copied';setTimeout(close,700)},()=>b.textContent='Could not copy'),'stay'];
  if(!things.length){menu('There is nothing to buy in this note.',[]);return}
+ const found=shopOn()?null:foundShop();
+ if(found){menu('Use the list in Shoppinglist? Headspace found Gemensam on this device. You only do this once.',[['Connect',async()=>{const bad=await connectShop(found);if(bad)menu(bad,[['Try again',()=>toShop(id,all)],copy]);else toShop(id,all)}],copy]);return}
  if(!shopOn()){menu('Headspace is not connected to Shoppinglist yet. You do it once, in Settings.',[['Open Settings',()=>{page('settings',true,'settingsTitle');$('shop').scrollIntoView()}],copy]);return}
  let gone=false;const w=sheet('Getting your shopping list…',null,()=>gone=true);if(!w)return;w.button('Cancel',w.leave);let stores;
  try{stores=H.storesOf((await H.read(shop)).data)}catch(e){if(gone)return;w.close();menu(shopError(e),[['Try again',()=>toShop(id,all)],copy]);return}
@@ -581,8 +587,9 @@ async function toShop(id,all){const it=items[id];if(!it)return;const H=Headspace
   catch(e){b.disabled=false;b.textContent='Try again';msg.textContent=shopError(e)}});
  const msg=el('div','what');msg.setAttribute('role','status');s.box.append(msg);s.button(copy[0],b=>copy[1](b,s.close));s.button('Cancel',s.close)}
 $('shopOn').onclick=async()=>{const c=HeadspaceShopping.decode($('shopPaste').value);if(!c){$('shopMsg').textContent='That is not a connection from Shoppinglist. Tap Kopiera allt there, and paste it here.';return}
- $('shopMsg').textContent='Connecting…';try{await HeadspaceShopping.read(c)}catch(e){$('shopMsg').textContent=shopError(e);return}
- keepShop({...c,ts:Math.max(Date.now(),(shop?shop.ts:0)+1)});$('shopPaste').value='';$('shopMsg').textContent='';rev++;syncSoon()};
+ useShop(c)};
+const useShop=async c=>{$('shopMsg').textContent='Connecting…';const bad=await connectShop(c);$('shopMsg').textContent=bad;if(!bad)$('shopPaste').value=''};
+$('shopFound').onclick=()=>{const c=foundShop();if(c)useShop(c);else showShop()};
 $('shopOff').onclick=()=>{keepShop({ts:Math.max(Date.now(),(shop?shop.ts:0)+1),none:true});$('shopMsg').textContent='Disconnected. The shopping list itself is not changed.';rev++;syncSoon()};
 showShop();
 // ---- Places looked up with Claude. Only the name, its line and the area are sent, and only after a tap. ----
@@ -946,7 +953,7 @@ document.querySelectorAll('[data-suggest]').forEach(b=>b.onclick=()=>{suggest=b.
 document.querySelectorAll('[data-links]').forEach(b=>b.onclick=()=>{linkStyle=b.dataset.links;try{localStorage.setItem(KEYS.links,linkStyle)}catch(e){}linkButtons();render()});linkButtons();
 // ---- Settings and About ----
 function page(id,open,focus){$(id).hidden=!open;document.body.style.overflow=$('settings').hidden?'':'hidden';if(open)$(id).scrollTop=0;$(focus).focus({preventScroll:true})}
-$('gear').onclick=()=>page('settings',true,'settingsTitle');$('settingsDone').onclick=()=>page('settings',false,'gear');
+$('gear').onclick=()=>{showShop();page('settings',true,'settingsTitle')};$('settingsDone').onclick=()=>page('settings',false,'gear');
 $('openAbout').onclick=()=>page('about',true,'aboutTitle');$('aboutBack').onclick=()=>page('about',false,'openAbout');
 addEventListener('keydown',e=>{if(e.key!=='Escape')return;if(!$('about').hidden)$('aboutBack').click();else if(!$('settings').hidden)$('settingsDone').click()});
 $('version').textContent='v'+APP_VERSION;

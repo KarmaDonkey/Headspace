@@ -345,6 +345,12 @@ try {
   assert.equal(row.data.activeTrip.stores[2].name, 'Coop'); ok('a new shop; without contact nothing is lost, and it can be tried again');
   await phone.evaluate(() => { const i = Object.values(items).find((i) => i.title === 'Plain'); toShop(i.id, true); }); await menu.locator('select').waitFor(); assert.equal(await menu.locator('select').inputValue(), 'Coop'); await menu.locator('button', { hasText: 'Cancel' }).click();
   await settle(phone); await settle(pad); assert.equal(await pad.evaluate(() => shopOn()), true); assert.ok(!file('DAD', 'headspace-family.json').includes(SKEY)); assert.ok(!(await phone.evaluate(() => JSON.stringify(items))).includes(SKEY));
+  // Shoppinglist opened from the same place: its connection is found, and only used after a tap.
+  await kid.context().route('https://made-up.supabase.co/**', (r) => r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*, authorization' }, json: r.request().method() === 'OPTIONS' ? {} : r.request().headers().apikey === SKEY ? [{ data: row.data, updated_at: row.updated_at }] : [] }));
+  const saved = JSON.stringify({ url: 'https://made-up.supabase.co', anonKey: SKEY, code: 'fam' }); await kid.evaluate((s) => localStorage.setItem('shoppinglista-sync-v1', s), saved); await note(kid, 'Köp mjölk och ost'); const km = kid.locator('#linkmenu');
+  await card(kid, 'Köp mjölk').locator('button.asLink', { hasText: '🛒' }).click(); assert.match(await km.innerText(), /Use the list in Shoppinglist\?/); assert.equal(await kid.evaluate(() => shopOn()), false); if (process.env.SHOTS) await kid.screenshot({ path: process.env.SHOTS + '/s5.png' });
+  await km.locator('button', { hasText: 'Connect' }).click(); await km.locator('select').waitFor(); assert.equal(await kid.evaluate(() => shopOn()), true); await km.locator('button', { hasText: 'Cancel' }).click();
+  await kid.click('#gear'); await kid.click('#shopOff'); await kid.click('#shopFound'); await kid.waitForFunction(() => shopOn()); await kid.click('#settingsDone'); assert.equal(await kid.evaluate(() => localStorage.getItem('shoppinglista-sync-v1')), saved); ok('the connection in Shoppinglist on the same device is found, used after one tap, and never changed');
   await pad.click('#gear'); await pad.click('#shopOff'); await pad.click('#settingsDone'); await settle(pad); await settle(phone); assert.equal(await phone.evaluate(() => shopOn()), false); ok('the connection follows the person to their other devices, and so does disconnecting');
   }
   if (PART === 'photos') {
