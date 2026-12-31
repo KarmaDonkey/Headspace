@@ -172,8 +172,8 @@ body.dark .fold::after{background:#6a5a9e}
 <section class="card" id="linkset"><h2>Links</h2>
  <div class="dim">Web addresses, e-mail addresses and phone numbers in your notes. Collected: one row for each, under the text. In the text: tap one where it stands to open, copy or edit it.</div>
  <div class="acts" role="group" aria-label="Links"><button data-links="">Collected</button><button data-links="text">In the text</button></div>
- <div class="dim">Suggest maps for addresses and places, and the calendar for dates and alarms.</div>
- <div class="acts" role="group" aria-label="Maps and calendar"><button data-suggest="yes">On</button><button data-suggest="no">Off</button></div>
+ <div class="dim">Suggest maps for addresses and places, the calendar for dates and alarms, and timers and alarms for times.</div>
+ <div class="acts" role="group" aria-label="Suggestions"><button data-suggest="yes">On</button><button data-suggest="no">Off</button></div>
 </section>
 <section class="card" id="cloud"><h2>OneDrive</h2>
  <div class="dim" id="account"></div>
@@ -219,9 +219,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="photos.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.14';
+const APP_VERSION='1.15';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.15','31 Dec 2026',['Timers and alarms from what you write in an old note too: "sleep for 10 min" or "at 14:30" in the title, the text or a note gets a row to tap. Nothing is set until you tap it.']],
  ['1.14','31 Dec 2026',['Look up a place with Claude: tap 🔎 Look up on a place you wrote about, choose the right one, and choose what to save: address, phone, opening hours and web page.','Settings, Claude: write your home town once, so Claude knows where to look.','Missed a name? Tap the text, select the words and tap Look up. Or tap ⋯ and Look up a place.']],
  ['1.13','31 Dec 2026',['Add to calendar has a new way to open the iPhone calendar. It needs you to be signed in with Microsoft.']],
  ['1.12','31 Dec 2026',['Street addresses open in Maps, and places with a name, such as Clas Ohlson, can be found there.','Dates and alarms can be added to your calendar.','"15 January at 9:00" now sets the alarm on that date, not on the next 9:00.','Settings, Links: turn the suggestions for maps and calendar off if you do not want them.']],
@@ -265,6 +266,7 @@ function unshare(id){const old=items[id];if(!old||!old.shared)return;const it=He
  const at=Math.max(Date.now(),HeadspaceSync.latest(old)+1);fam.deleted[id]=at;if(fam.pending[id])deleted[id]=at;delete fam.pending[id];delete items[id];delete saved[id];save(it)};
 function minutes(t){const m=t.match(/(\d+(?:[.,]\d+)?)\s*(timmar|timme|tim|hours|hour|hrs|hr|h|minuter|minutes|minute|minut|min)(?![a-zåäö])/i);if(!m)return 0;return parseFloat(m[1].replace(',','.'))*(/^(t|h)/i.test(m[2])?60:1)}
 function clock(t){const m=t.match(/(?:^|\s)(?:kl\.?|at(?=\s*\d{1,2}[:.]\d{2}))\s*(\d{1,2})(?:[:.](\d{2}))?/i);if(!m||+m[1]>23||+(m[2]||0)>59)return 0;const on=HeadspaceLinks.find(t).find(x=>x.kind==='date'),d=new Date(on?on.start:Date.now());d.setHours(+m[1],+(m[2]||0),0,0);if(on)return d>new Date()?d.getTime():0;if(d<=new Date())d.setDate(d.getDate()+1);return d.getTime()}
+const span=m=>m>=60?+(m/60).toFixed(2)+' h':m+' min';
 const step=t=>({t,done:false,min:minutes(t),end:0,rang:false});
 function make(title,lines,note){const it={id:uid(),created:Date.now(),title,note:'',steps:[],at:clock(title),rang:false};
  if(note)it.note=lines;else{const l=lines.split('\n').map(s=>s.trim()).filter(Boolean);it.steps=(l.length?l:minutes(title)?[title]:[]).map(step); // a timer needs a step
@@ -274,12 +276,13 @@ const drafts={},opened=new Set();let archiveOpen=false;
 const when=ts=>new Date(ts).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 const hm=ts=>new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+const soon=ts=>(new Date(ts).toDateString()===new Date().toDateString()?'':new Date(ts).toLocaleDateString('en-GB',ts-Date.now()<6*864e5?{weekday:'short'}:{day:'numeric',month:'short'})+' ')+hm(ts);
 function left(end){const s=Math.max(0,Math.round((end-Date.now())/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')}
 function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu')||a&&a.isContentEditable)return;const box=$('list'),focus=document.activeElement&&document.activeElement.dataset.draft;box.textContent='';
  const every=Object.values(items),all=every.filter(i=>!i.archived&&!i.hidden).sort(compare);
  $('demo').style.display=ready&&!every.length?'block':'none';
  for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v),it.collapsed,it.created));
-  if(it.at)h.append(el('span','time','⏰ '+(new Date(it.at).toDateString()===new Date().toDateString()?'':new Date(it.at).toLocaleDateString('en-GB',it.at-Date.now()<6*864e5?{weekday:'short'}:{day:'numeric',month:'short'})+' ')+hm(it.at)));
+  if(it.at)h.append(el('span','time','⏰ '+soon(it.at)));
   if(it.collapsed&&photosOf(it).length){const f=el('span','time','📎 '+photosOf(it).length);f.setAttribute('role','img');f.setAttribute('aria-label',photosOf(it).length+' photos');h.append(f)}
   if(it.shared){const f=el('span','','👪');f.setAttribute('role','img');f.setAttribute('aria-label','Shared with the family');h.append(f)}
   gestures(h,c,it.id);const ed=el('button','edit','⋯');ed.setAttribute('aria-label','Edit '+it.title);ed.title='Edit';ed.onclick=()=>startEdit(it);h.append(ed);const fold=el('button','fold');fold.setAttribute('aria-label',(it.collapsed?'Expand ':'Collapse ')+it.title);fold.setAttribute('aria-expanded',!it.collapsed);
@@ -291,10 +294,11 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
   const bell=ringRow(it);if(bell)c.append(bell);
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v),false,it.created));
   for(const x of rowsFor(it))c.append(linkRow(it,x));
+  for(const r of timeRows(it))c.append(r);
   for(const p of placesOf(it))c.append(spotRow(it,p));
   if(photosOf(it).length){const r=el('div','photos');photosOf(it).forEach((p,i)=>r.append(thumbOf(it,p,i)));c.append(r)}
   it.steps.forEach(s=>{const r=stepRow(it.id,s);
-   if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+(s.min>=60?String(+(s.min/60).toFixed(2))+' h':s.min+' min'));
+   if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+span(s.min));
     if(s.end)t.dataset.end=s.end;t.onclick=e=>{e.preventDefault();s.end=s.end?0:Date.now()+s.min*60000;s.rang=false;if(s.end&&it.shared)it.ring='yes';save(it)};r.append(t)}
    c.append(r)});
   if(!it.steps.length){const r=stepRow(it.id);r.querySelector('.live').dataset.hint='Add a step';c.append(r)}
@@ -502,6 +506,22 @@ async function dropEvents(){for(const f of eventFiles()){if(Date.now()-f.ts<EVEN
 async function calendarFile(id,e){const f=new File([HeadspaceLinks.ics(e,id)],'event.ics',{type:'text/calendar'}),phone=/iPhone|iPad|Android/.test(navigator.userAgent);
  if(phone&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(q){if(q.name==='AbortError')return}}
  const a=el('a'),url=URL.createObjectURL(f);a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+// ---- Times written in the title, the text or a note: a row to tap, which starts a timer or sets the alarm. ----
+// A step has its own timer button, so only its clock time counts here.
+function timesIn(it){const now=Date.now(),out=[],own=[it.title,it.note,...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n').split('\n'),open=it.steps.filter(s=>!s.done);
+ // Numbers in addresses are not times.
+ const bare=l=>{for(const x of HeadspaceLinks.find(l,it.created))if(['web','mail','phone'].includes(x.kind))l=l.slice(0,x.index)+'x'.repeat(x.text.length)+l.slice(x.index+x.text.length);return l};
+ for(const l of own){let at=0;for(const part of bare(l).split(/(?<=[,.;:!?])\s+/)){const i=bare(l).indexOf(part,at),t=l.slice(i,i+part.length).replace(/[,.;:!?\s]+$/,'').trim(),min=minutes(part);at=i+part.length;
+   if(min>0&&min<=1440&&!out.some(x=>x.min&&low(x.t)===low(t))&&!open.some(s=>s.min===min&&(low(s.t)===low(t)||words(t).some(w=>words(s.t).includes(w)))))out.push({min,t})}}
+ for(const l of [...own,...open.map(s=>s.t)]){const at=clock(bare(l));if(!at)continue;const dated=HeadspaceLinks.find(l,it.created).some(x=>x.kind==='date');
+  if(it.at===at||it.at&&!dated&&hm(it.at)===hm(at)||out.some(x=>x.at&&x.at===at))continue;out.push({at,line:l})}
+ return [...out.filter(x=>x.min).slice(0,4),...out.filter(x=>x.at).slice(0,3)]}
+const words=t=>low(t).match(/\p{L}{3,}/gu)?.filter(w=>!/^(min|minut|minuter|minutes?|tim|timm(e|ar)|hours?|hrs?|for|för)$/.test(w))||[];
+function timeRows(it){if(!suggest)return[];return timesIn(it).map(x=>{const r=el('div','step'),b=el('button','asLink',x.min?'⏱️ Start '+span(x.min)+': '+x.t:'⏰ Set alarm '+soon(x.at));r.append(b);
+ b.onclick=()=>{const now=items[it.id];if(!now)return;
+  if(x.min){let s=now.steps.find(q=>low(q.t)===low(x.t));if(!s){s=step(x.t);now.steps.push(s)}s.done=false;s.end=Date.now()+s.min*60000;s.rang=false;if(now.shared)now.ring='yes';save(now);return}
+  const at=clock(x.line)||x.at,had=now.at;if(had>Date.now()&&!confirm('Replace the alarm at '+soon(had)+' with '+soon(at)+'?'))return;
+  now.at=at;now.rang=false;if(now.shared)now.ring='yes';save(now);undoBar('Alarm set: '+soon(at),()=>{const q=items[it.id];if(!q||q.at!==at)return;q.at=had>Date.now()?had:0;save(q)},6000)};return r})}
 // ---- Places looked up with Claude. Only the name, its line and the area are sent, and only after a tap. ----
 let home=null;try{home=HeadspaceSync.cleanHome(JSON.parse(localStorage.getItem(KEYS.home)))}catch(e){}
 const town=()=>home&&home.town||'',placesOf=it=>it.places||[],low=t=>String(t||'').trim().toLowerCase(),known=(it,name)=>placesOf(it).some(p=>[low(p.q),low(p.name)].includes(low(name)));
