@@ -10,7 +10,7 @@
   shared notes, without anything about how someone sees them.
 */
 (() => {
-  const FIELDS = ['title', 'note', 'at', 'archived', 'hidden', 'collapsed', 'order', 'ack', 'ring'];
+  const FIELDS = ['title', 'note', 'at', 'archived', 'kept', 'hidden', 'collapsed', 'order', 'ack', 'ring'];
   // How one person sees a note. Never in the family file. ack: alarms up to this time have been
   // answered with OK. ring: 'yes' or 'no', whether alarms on a shared note may sound for this person.
   const VIEW = ['hidden', 'collapsed', 'order', 'ack', 'ring'];
@@ -111,6 +111,7 @@
     const photos = cleanPhotos(p.photos); if (photos.length) it.photos = photos;
     const places = cleanPlaces(p.places); if (places.length) it.places = places;
     if (num(p.archived) > 0) it.archived = p.archived;
+    if (num(p.kept) > 0) it.kept = p.kept;
     if (p.hidden === true) it.hidden = true;
     if (p.collapsed === true) it.collapsed = true;
     if (Number.isFinite(p.order)) it.order = p.order;
@@ -275,12 +276,13 @@
 
   // Schema 2: the personal file of someone with a family folder, or a family file with a shared Claude key.
   // Schema 3: there are photos. An older app would drop them, so it must not touch the file.
-  // Schema 4: there are places that were looked up, for the same reason.
+  // Schema 4: there are places that were looked up, for the same reason. Schema 5: there are notes in Memories.
   function toFile(doc, kind = 'personal') {
     const fam = kind === 'family', ref = fam ? null : cleanRef(doc.family), claude = fam ? cleanClaude(doc.claude) : null;
     const out = { app: 'headspace', kind, schema: ref || claude ? 2 : 1, items: Object.keys(doc.items).sort().map((id) => plain(doc.items[id], fam)), deleted: join(doc.deleted) };
     if (out.items.some((it) => it.photos)) out.schema = 3;
     if (out.items.some((it) => it.places)) out.schema = 4;
+    if (out.items.some((it) => it.kept)) out.schema = 5;
     const home = fam ? null : cleanHome(doc.home); if (home) out.home = home;
     const shop = fam ? null : cleanShop(doc.shop); if (shop) out.shop = shop;
     if (ref) { out.views = mergeViews(doc.views); out.family = ref; }
@@ -293,7 +295,7 @@
   function fromFile(data, kind = 'personal') {
     const fail = (code) => { const e = new Error(code); e.code = code; throw e; };
     if (!data || data.app !== 'headspace' || data.kind !== kind || !Array.isArray(data.items)) fail('bad_file');
-    if (![1, 2, 3, 4].includes(data.schema)) fail('newer_file');
+    if (![1, 2, 3, 4, 5].includes(data.schema)) fail('newer_file');
     const items = {}, views = {};
     for (const p of data.items) {
       const it = clean(p);
@@ -312,7 +314,7 @@
     const old = byId(mine ? mine.steps : []);
     for (const s of it.steps) { const o = old.get(s.id); s.rang = !!o && o.end === s.end && o.rang === true; }
     it.rang = !!mine && mine.at === it.at && mine.rang === true;
-    if (it.archived || (it.steps.length && it.steps.every((s) => s.done))) it.rang = true;
+    if (it.archived || it.kept || (it.steps.length && it.steps.every((s) => s.done))) it.rang = true;
     return it;
   }
 
@@ -320,7 +322,7 @@
   function due(items, now) {
     const out = [];
     for (const it of Object.values(items)) {
-      if (it.archived || (it.shared && it.ring !== 'yes')) continue;
+      if (it.archived || it.kept || (it.shared && it.ring !== 'yes')) continue;
       const open = (time, rang) => time > (it.ack || 0) && time <= now && !rang;
       if (open(it.at, it.rang)) out.push({ id: it.id, time: it.at });
       for (const s of it.steps) if (!s.done && open(s.end, s.rang)) out.push({ id: it.id, time: s.end, step: s.id });

@@ -50,6 +50,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.17 (Memories), built 2026-12-31, waiting for the user's yes to publish.** To check on a real iPhone: swiping right.
 - **v1.16 (sums and the shopping list), published 2026-12-31.** Tested only against a
   made-up list. To check with the real one: connecting, and that Shoppinglist shows the things at once.
 - **v1.15 (timers and alarms from any text), published 2026-12-31.**
@@ -87,10 +88,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
     - v1.14 Look up a place with Claude (see "Looking up places")
     - v1.15 Timers and alarms from any text in a note (see "Alarms")
     - v1.16 Sums and Add to shopping list (see their own section)
-    - v1.17, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
-      list (the user's idea). Swipe right to put a note there, left archives as now; the archive is the step before
-      deleting. A folded section above Archive, with a search box; alarms off; Move to list; no delete there.
-      Notes in Backspace never show there, nor in its search.
+    - v1.17 Memories, for notes to keep but not in the active list (see its own section)
 15. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
     needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
     OpenAI and Gemini). Its storage and training terms are not checked yet.
@@ -250,6 +248,18 @@ Claude key.
 - Personlig lives only on the phone in Shoppinglist, so it cannot be reached: Copy as a list is for that.
 - 🛒 shows when the title or a line says handla, köp, inköp, buy and so on; under ⋯ it is always there. Nothing is
   added without a tap. What was added is written as a note on the card.
+
+## Memories (v1.17)
+
+- For notes to keep but not in the active list (the user's idea). Swipe right, or ⋯; swipe left still archives. The
+  archive is the step before deleting, so there is no delete in Memories.
+- `kept` on the note (a time). Archiving clears it, and an archived note can be moved to Memories. A note moved there loses its
+  alarm and running timers, and nothing in it rings or offers a timer. Undo puts everything back.
+- A folded section above Archive, newest first, with a search in titles, texts, steps, notes and places. The cards work
+  as in the list. A shared note is moved for the whole family.
+- Notes in Backspace never show there, nor in its search or number.
+- Files with kept notes have schema 5, so an older app does not touch them.
+- A swipe from the left edge of an iPhone screen may be taken as "back": start a bit in.
 
 ## Alarms (v1.4)
 

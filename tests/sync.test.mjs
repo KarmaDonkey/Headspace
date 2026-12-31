@@ -59,9 +59,9 @@ test('steps added at the same time are both kept, in the same order everywhere',
 test('files it does not understand are refused', () => {
   for (const f of [null, {}, [], { app: 'headspace', kind: 'personal', schema: 1 }, { app: 'headspace', kind: 'personal', schema: 1, items: [null] }, { app: 'headspace', kind: 'personal', schema: 1, items: [{ id: 'a"', title: 'x' }] }])
     assert.throws(() => S.fromFile(f), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 5, items: [] }), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 6, items: [] }), /newer_file/);
   assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 2, items: [] }), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 5, items: [] }, 'family'), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 6, items: [] }, 'family'), /newer_file/);
   assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 2, items: [] }, 'family'), /bad_file/);
   assert.throws(() => S.fromFile(S.toFile(doc(raw())), 'family'), /bad_file/);
 });
@@ -192,4 +192,11 @@ test('the home town follows the person, never the family file', () => {
 test('the shopping list connection follows the person, never the family file', () => {
   const shop = { ts: 5, url: 'https://made-up.supabase.co', key: 'made-up-key', code: 'x' }, m = S.merge({ ...doc(raw()), shop }, doc(raw()), T);
   assert.deepEqual(S.fromFile(S.toFile(m)).shop, shop); assert.ok(!JSON.stringify(S.toFile(m, 'family')).includes('made-up')); assert.deepEqual(S.merge(m, { ...doc(), shop: { ts: 9, none: true } }, T).shop, { ts: 9, none: true });
+});
+
+test('Memories: a kept note follows to other devices, wins or loses by time, and never rings', () => {
+  const a = raw(), k = S.copy(a); k.kept = T + 1; k.at = T - 5; S.stamp(a, k, T + 1);
+  const m = S.merge(doc(k), doc(a), T + 2), file = S.toFile(m); assert.equal(m.items.a.kept, T + 1); assert.equal(file.schema, 5); assert.ok(S.same(m, S.fromFile(file)));
+  assert.deepEqual(S.due({ a: { ...m.items.a, rang: false } }, T + 2), []); assert.equal(S.toFile(doc(a)).schema, 1);
+  const back = S.copy(k); delete back.kept; S.stamp(k, back, T + 5); assert.equal(S.merge(doc(back), m, T + 6).items.a.kept, undefined);
 });
