@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.12** (maps and calendar), published 2026-12-31 after the user's yes.
+- **Live: v1.13** (iPhone calendar), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,8 +50,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
-- **v1.13 (iPhone calendar) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.** The user has
-  to try it on their iPhone after publishing.
+- **v1.13 (iPhone calendar), published 2026-12-31.** The user has to try it on their iPhone.
 - **v1.12 (maps and calendar), published 2026-12-31.** To check on
   a real iPhone: that the share sheet offers Calendar, and that Maps opens from the Home Screen app.
 - **v1.11 (photos), published 2026-12-31.** To check on a
@@ -81,7 +80,10 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 13. v1.11 Photos on notes, for receipts and letters (see "Photos"). Left out: pasting pictures, PDFs, text search
 14. v1.12 Street addresses open in Maps, named places are found in Maps, dates and alarms go to the calendar (see
     "Maps and calendar"). v1.13: a new way to the iPhone calendar
-    - v1.14, design proposed 2026-12-31, not told to build yet: Look up a place with Claude. The person taps,
+    - v1.14, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
+      list (the user's idea). Swipe right to put a note there, left archives as now; the archive is the step before
+      deleting. A folded section above Archive, with a search box; alarms off; Move to list; no delete there.
+    - v1.15, design proposed 2026-12-31, not told to build yet: Look up a place with Claude. The person taps,
       Claude searches the web, the person picks one of the candidates and then what to save (address, phone,
       opening hours, website). Saved as a folded row in the note with source and date. The area is a **fixed
       home town in Settings** (the user's choice), unless the note names another town. Nothing is searched before a tap.
