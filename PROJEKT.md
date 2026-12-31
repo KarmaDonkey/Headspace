@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.8** (folded corner opens and closes a note), published 2026-12-30 after the user's yes.
+- **Live: v1.9** (save status at the bottom, Add closes by itself), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -43,8 +43,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.8 (folded corner opens and closes a note, more room for the title), published 2026-12-30.**
   GitHub kept the Pages build queued for hours, so it was started again with a new commit on `main`.
   Not yet confirmed by the user. The corner on closed notes is the user's own sketch.
-- **v1.9 (save status in the strip at the bottom, Add closes by itself) is built on the branch
-  `claude/bold-bardeen-zf84l9`, not published yet.** To check on a real iPhone: that the strip goes back
+- **v1.9 (save status in the strip at the bottom, Add closes by itself), published 2026-12-31.**
+  To check on a real iPhone: that the strip goes back
   to the bottom after typing. The user's screenshot showed it pushed up as far as the page was scrolled;
   it could not be reproduced in the simulated iPhone.
 - Claude sorting with a real key confirmed by the user 2026-12-30 (dictated Swedish text, two alarms).
