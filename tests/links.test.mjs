@@ -60,3 +60,9 @@ test('the calendar file and the calendar links', () => {
   const [d] = all('31 dec'), day = { ...d, title: 'x' }; assert.ok(L.ics(day, 'a').includes('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101'));
   assert.ok(decodeURIComponent(L.google(day)).includes('dates=20261231/20270101')); assert.ok(decodeURIComponent(L.outlook(e)).includes('startdt=2027-01-15T09:00:00'));
 });
+
+test('kinds of places, such as a health centre', () => {
+  for (const [s, want] of [['ring vårdcentralen imorgon', 'vårdcentralen'], ['råd från veterinären', 'veterinären'], ['Ersboda vårdcentral', 'Ersboda vårdcentral'], ['Vårdcentralen Ålidhem 090-123 45', 'Vårdcentralen Ålidhem'], ['boka tandläkare i Umeå', 'tandläkare i Umeå']]) assert.deepEqual(kinds(s).filter((k) => /^find/.test(k)), ['find:' + want]);
+  for (const s of ['Tandläkaren den', 'veterinären sa vila', 'biblioteksbok']) assert.deepEqual(kinds(s), []);
+  assert.deepEqual(kinds('Ring vårdcentralen'), ['find:vårdcentralen']);
+});

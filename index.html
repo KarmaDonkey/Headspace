@@ -118,6 +118,11 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 a.call{overflow-wrap:anywhere}a.call.wait{pointer-events:none;opacity:.6}#list .card button.asLink{flex:1;text-align:left;padding:0;margin:0;height:auto;min-height:32px;line-height:32px;border-radius:0;font-weight:700;text-decoration:underline;overflow-wrap:anywhere}.link{color:var(--acc);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #linkmenu{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:flex-end}
 #linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
+#linkmenu.form{justify-content:flex-start}#linkmenu.form .sheet{border-radius:0 0 16px 16px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
+#linkmenu label{display:block;color:var(--dim);font-size:13px;padding-top:8px}#linkmenu label.pick{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:16px;line-height:24px;padding:12px 0;border-top:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere}#linkmenu .pick input{width:20px;height:20px;margin:2px 0;flex:none}
+#linkmenu input:not([type=checkbox]){width:100%;font-size:16px;min-height:44px}#linkmenu button small{display:block;font-weight:400;font-size:13px;color:var(--dim);line-height:18px}#linkmenu button.two{line-height:22px;padding:10px 0}
+#list .card .spot summary{line-height:32px;font-weight:700}#list .card .spot .line{line-height:32px;white-space:pre-line;overflow-wrap:anywhere}#list .card .spot .acts{display:flex;gap:24px;height:32px;margin:0}#list .card .spot .acts button{height:32px;min-height:32px;margin:0;padding:0;line-height:32px}
+#pickbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:8;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:12px 18px;border:0;border-radius:14px;background:#353241;color:#cbb8ff;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #linkmenu .what{color:var(--dim);overflow-wrap:anywhere;line-height:24px;padding:4px 0 8px}
 #linkmenu a,#linkmenu button{display:block;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--acc);font-weight:700;text-align:left;text-decoration:none;padding:0;min-height:48px;line-height:48px}#linkmenu button:last-child{color:var(--dim)}
 /* Text stands on the lines. Each card draws its own, from its own top, so that nothing above it can move them. All heights are whole lines of 32px. */
@@ -191,6 +196,7 @@ body.dark .fold::after{background:#6a5a9e}
 </section>
 <section class="card" id="claude"><h2>Claude</h2>
  <div class="dim" id="claudeText"></div>
+ <div id="townRow"><label class="dim" for="town">Home town, for looking up places</label><input type="text" id="town" placeholder="E.g. Umeå" autocomplete="address-level2"></div>
  <div class="acts"><button id="claudeLook">Look for the key again</button><button id="claudeShare"></button></div>
 </section>
 <section class="card" id="backup"><h2>Backup</h2>
@@ -213,9 +219,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="photos.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.13';
+const APP_VERSION='1.14';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.14','31 Dec 2026',['Look up a place with Claude: tap 🔎 Look up on a place you wrote about, choose the right one, and choose what to save: address, phone, opening hours and web page.','Settings, Claude: write your home town once, so Claude knows where to look.','Missed a name? Tap the text, select the words and tap Look up. Or tap ⋯ and Look up a place.']],
  ['1.13','31 Dec 2026',['Add to calendar has a new way to open the iPhone calendar. It needs you to be signed in with Microsoft.']],
  ['1.12','31 Dec 2026',['Street addresses open in Maps, and places with a name, such as Clas Ohlson, can be found there.','Dates and alarms can be added to your calendar.','"15 January at 9:00" now sets the alarm on that date, not on the next 9:00.','Settings, Links: turn the suggestions for maps and calendar off if you do not want them.']],
  ['1.11','31 Dec 2026',['Photos: tap 📎 on a note, or Photo under Add, for receipts and letters.','Under Add you choose to keep the photo, to let Claude read it, or both. Nothing is sent to Claude unless you choose it.','Tap a photo to see it large, zoom, share or remove it. Photos are saved in your OneDrive, or in the family folder for shared notes.']],
@@ -232,7 +239,7 @@ const VERSIONS=[
  ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',home:'headspace.home.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
@@ -284,6 +291,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
   const bell=ringRow(it);if(bell)c.append(bell);
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v),false,it.created));
   for(const x of rowsFor(it))c.append(linkRow(it,x));
+  for(const p of placesOf(it))c.append(spotRow(it,p));
   if(photosOf(it).length){const r=el('div','photos');photosOf(it).forEach((p,i)=>r.append(thumbOf(it,p,i)));c.append(r)}
   it.steps.forEach(s=>{const r=stepRow(it.id,s);
    if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+(s.min>=60?String(+(s.min/60).toFixed(2))+' h':s.min+' min'));
@@ -348,6 +356,7 @@ function editor(it){const d=editing[it.id],c=el('div','card editing'),line=(f,on
  const more=el('button','','+ Add step');more.onclick=()=>{d.steps.push({i:-1,t:''});go(d.steps.length-1)};c.append(more);
  if(it.note)c.append(field('textarea',it.id+'-text',d,'note','Text'));
  d.notes.forEach((nt,n)=>c.append(line(field('input',it.id+'-n'+n,nt,'text','Note'),()=>d.notes.splice(n,1))));
+ if(claudeKey()){const lk=el('button','','🔎 Look up a place');lk.onclick=()=>{applyEdit(it.id,d);askPlace(it.id,{name:''})};c.append(lk)}
  if(famOn()&&(!it.shared||it.by&&it.by.id===myId())){const sh=el('button','',it.shared?'Make private':'Share with the family');
   sh.onclick=()=>{if(!confirm(it.shared?'Make this note private? It disappears for the others. You keep it.':'Share this note with the family? Everyone in the family folder can read and change it, also its notes and history.'))return;
    const was=it.shared;applyEdit(it.id,d);if(was)unshare(it.id);else share(it.id)};c.append(sh)}
@@ -450,30 +459,34 @@ let linkStyle='';try{linkStyle=localStorage.getItem(KEYS.links)==='text'?'text':
 let suggest=true;try{suggest=localStorage.getItem(KEYS.suggest)!=='no'}catch(e){}
 // Dates that have passed get no row.
 const findIn=(text,since)=>HeadspaceLinks.find(text,since).filter(x=>x.kind==='date'?suggest&&x.start>=new Date().setHours(0,0,0,0):suggest||x.kind!=='place'&&x.kind!=='find');
-const linksIn=it=>HeadspaceLinks.unique(findIn([it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n'),it.created));
+const lineAt=(text,x)=>text.slice(text.lastIndexOf('\n',x.index)+1).split('\n')[0].trim();
+const linksIn=it=>{const text=[it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n');return HeadspaceLinks.unique(findIn(text,it.created)).map(x=>Object.assign(x,{line:lineAt(text,x)}))};
 // The alarm is also something for the calendar, unless the same time is already in the text.
-function rowsFor(it){const all=linksIn(it),rows=linkStyle?[]:[...all];if(suggest&&it.at>Date.now()){const x=HeadspaceLinks.event(it.at,false);if(!all.some(y=>y.href===x.href))rows.push(x)}
+function rowsFor(it){const all=linksIn(it),rows=linkStyle?[]:all.filter(x=>x.kind!=='find'||!known(it,x.text));if(suggest&&it.at>Date.now()){const x=HeadspaceLinks.event(it.at,false);if(!all.some(y=>y.href===x.href))rows.push(x)}
  const kinds=['web','mail','phone','place','find','date'];return rows.sort((a,b)=>kinds.indexOf(a.kind)-kinds.indexOf(b.kind))}
 function anchor(x,text){const a=el('a','call',text);a.href=x.href;if(['web','place','find'].includes(x.kind)){a.target='_blank';a.rel='noopener noreferrer'}return a}
 function copyTo(k,text){navigator.clipboard.writeText(text).then(()=>k.textContent='Copied',()=>k.textContent=text)}
 function linkRow(it,x){const r=el('div','step'),s=el('span'),k=el('button','','Copy');
  if(x.kind==='date'){const b=el('button','asLink',DO.date[0]+x.label);b.onclick=()=>toCalendar(it,x,b);r.append(b);return r}
+ if(x.kind==='find'&&claudeKey()){const b=el('button','asLink','🔎 Look up: '+x.label);b.onclick=()=>lookUp(it.id,{name:x.text,line:x.line});r.append(b,anchor(x,'Maps'));return r}
  s.append(anchor(x,DO[x.kind][0]+x.label));k.onclick=()=>copyTo(k,x.text);r.append(s,k);return r}
 // Links in the text: a tap on one asks what to do, a tap beside it edits.
 function decorate(e,text,since){e.textContent='';let at=0;for(const x of findIn(text,since)){const a=el('span','link',x.text);a.tabIndex=0;a.setAttribute('role','button');
   a.onclick=k=>{if(e.isContentEditable)return;k.stopPropagation();ask(x,e,a)};a.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();k.stopPropagation();a.onclick(k)}};
   e.append(text.slice(at,x.index),a);at=x.index+x.text.length}e.append(text.slice(at))}
 // A menu at the bottom of the screen. acts: [text, what to do] or a ready element. Everything but `stay` closes it.
-function menu(title,acts,back){if($('linkmenu'))return;const o=el('div'),box=el('div','sheet'),close=()=>{o.remove();if(back&&back.isConnected)back.focus({preventScroll:true})};o.id='linkmenu';
+function sheet(title,back,left){if($('linkmenu'))return null;const o=el('div'),box=el('div','sheet'),close=()=>{o.remove();if(back&&back.isConnected)back.focus({preventScroll:true})},leave=()=>{close();if(left)left()};o.id='linkmenu';
  box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',title);box.tabIndex=-1;box.append(el('div','what',title));
- for(const a of [...acts,['Cancel',()=>{}]]){if(Array.isArray(a)){const b=el('button','',a[0]);b.onclick=()=>{if(a[2]==='stay'){a[1](b,close);return}close();a[1]()};box.append(b)}else{a.addEventListener('click',()=>setTimeout(close));box.append(a)}}
- o.onclick=k=>{if(k.target===o)close()};o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();close()}};o.append(box);document.body.append(o);box.focus({preventScroll:true})}
+ o.onclick=k=>{if(k.target===o)leave()};o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();leave()}};o.append(box);document.body.append(o);box.focus({preventScroll:true});
+ const button=(t,f)=>{const b=el('button');b.append(t);b.onclick=()=>f(b);box.append(b);return b};return{o,box,close,leave,button}}
+function menu(title,acts,back){const s=sheet(title,back);if(!s)return;
+ for(const a of [...acts,['Cancel',()=>{}]]){if(Array.isArray(a))s.button(a[0],b=>{if(a[2]==='stay'){a[1](b,s.close);return}s.close();a[1]()});else{a.addEventListener('click',()=>setTimeout(s.close));s.box.append(a)}}}
 function ask(x,e,from){const card=e.closest('.card'),it=items[card&&card.dataset.id];
- menu(x.text,[x.kind==='date'?[DO.date[1],()=>{if(it)toCalendar(it,x,from)}]:anchor(x,DO[x.kind][1]),
+ menu(x.text,[...(x.kind==='find'&&claudeKey()&&it?[['Look up with Claude',()=>lookUp(it.id,{name:x.text,line:lineAt(e.textContent,x)})]]:[]),x.kind==='date'?[DO.date[1],()=>{if(it)toCalendar(it,x,from)}]:anchor(x,DO[x.kind][1]),
   ['Copy',(b,close)=>navigator.clipboard.writeText(x.text).then(()=>{b.textContent='Copied';setTimeout(close,700)},()=>b.textContent='Could not copy'),'stay'],
   ['Edit',()=>{if(e.isConnected)e.edit(x.index+x.text.length)}]],from)}
 // The person's own calendar app gets a file. Google and Outlook on the web are there for when a phone does not let the app open one.
-function toCalendar(it,x,from){const place=linksIn(it).find(l=>l.kind==='place')||linksIn(it).find(l=>l.kind==='find'),e={start:x.start,end:x.end,allDay:x.allDay,title:it.title,where:place?place.label:''};
+function toCalendar(it,x,from){const spot=placesOf(it)[0],place=linksIn(it).find(l=>l.kind==='place')||linksIn(it).find(l=>l.kind==='find'),e={start:x.start,end:x.end,allDay:x.allDay,title:it.title,where:spot?[spot.name,spot.address].filter(Boolean).join(', '):place?place.label:''};
  const web=(t,href)=>anchor({kind:'web',href},t);
  const file=()=>calendarFile(it.id,e),acts=IPHONE&&signedIn()&&od.cfg.folder?[calendarLink(it.id,e),['Share as a file',file]]:[[IPHONE?'Share as a file':'Open in my calendar app',file]];
  menu(it.title+' · '+x.label+(e.where?' · '+e.where:''),[...acts,web('Google Calendar',HeadspaceLinks.google(e)),web('Outlook.com',HeadspaceLinks.outlook(e))],from)}
@@ -489,6 +502,48 @@ async function dropEvents(){for(const f of eventFiles()){if(Date.now()-f.ts<EVEN
 async function calendarFile(id,e){const f=new File([HeadspaceLinks.ics(e,id)],'event.ics',{type:'text/calendar'}),phone=/iPhone|iPad|Android/.test(navigator.userAgent);
  if(phone&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(q){if(q.name==='AbortError')return}}
  const a=el('a'),url=URL.createObjectURL(f);a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+// ---- Places looked up with Claude. Only the name, its line and the area are sent, and only after a tap. ----
+let home=null;try{home=HeadspaceSync.cleanHome(JSON.parse(localStorage.getItem(KEYS.home)))}catch(e){}
+const town=()=>home&&home.town||'',placesOf=it=>it.places||[],low=t=>String(t||'').trim().toLowerCase(),known=(it,name)=>placesOf(it).some(p=>[low(p.q),low(p.name)].includes(low(name)));
+function keepHome(v){home=v;try{localStorage.setItem(KEYS.home,JSON.stringify(v))}catch(e){}if(document.activeElement!==$('town'))$('town').value=town()}
+function setTown(t){t=t.trim().slice(0,80);if(t===town())return;keepHome({ts:Math.max(Date.now(),(home?home.ts:0)+1),town:t});rev++;syncSoon()}
+function askPlace(id,q){const s=sheet('Look up a place');if(!s)return;s.o.className='form';
+ const put=(label,v,hint)=>{const l=el('label','',label),i=el('input');i.type='text';i.value=v||'';i.placeholder=hint;l.append(i);s.box.append(l);return i},name=put('Name',q.name,'E.g. Kenny\'s Gelato'),near=put(town()?'Near':'Your home town. It is saved in Settings.',q.near||town(),'E.g. Umeå');
+ const go=()=>{const n=name.value.trim(),a=near.value.trim();if(!n||!a){(n?near:name).focus();return}if(!town())setTown(a);s.close();lookUp(id,{name:n,line:n===q.name?q.line:'',near:a})};
+ name.onkeydown=near.onkeydown=k=>{if(k.key==='Enter'&&!k.isComposing){k.preventDefault();go()}};s.button('Look up',go);s.button('Cancel',s.close);(name.value?near:name).focus()}
+async function lookUp(id,q){const key=claudeKey();if(!key||!items[id])return;const near=q.near||town();if(!near){askPlace(id,q);return}
+ const ctl=new AbortController(),s=sheet('Claude is looking for '+q.name+(q.exact?'':' near '+near)+'. It can take a minute.',null,()=>ctl.abort());if(!s)return;s.button('Cancel',s.leave);let ai=null,out;
+ try{ai=await import('./ai.js');out=await ai.findPlaces({apiKey:key,now:day(new Date()),name:q.name,line:q.line,near,exact:!!q.exact,signal:ctl.signal})}
+ catch(e){if(ctl.signal.aborted)return;s.close();menu(ai?ai.friendlyError(e):'Could not load the Claude part of the app. Check the internet connection.',[['Try again',()=>lookUp(id,q)]]);return}
+ if(ctl.signal.aborted)return;s.close();q={...q,near,cost:(q.cost||0)+out.cost};
+ if(q.exact){const p=out.places[0];if(p)savePlace(id,q,{...q.base,...Object.fromEntries(Object.entries(p).filter(([,v])=>v))});else if(q.update)menu('Claude did not find '+q.name+' now. Nothing was changed.',[]);else savePlace(id,q,q.base,true);return}
+ choose(id,q,out.places)}
+const two=(a,b)=>{const f=document.createDocumentFragment();f.append(a);if(b)f.append(el('small','',b));return f};
+function choose(id,q,list){const change=['Change the search',()=>askPlace(id,q)];if(!list.length){menu('Claude did not find '+q.name+' near '+q.near+'.',[change]);return}
+ menu(list.length>1?'Which one do you mean?':'Is this the one?',[...list.map(p=>[two(p.name,p.address||p.web),()=>savePlace(id,q,p,false,list)]),[list.length>1?'None of these':'No, change the search',change[1]]]);
+ document.querySelectorAll('#linkmenu button').forEach(b=>{if(b.querySelector('small'))b.className='two'})}
+const PARTS=[['address','🗺️ ','the address'],['phone','📞 ','the phone number'],['hours','🕒 ','the opening hours'],['web','🌐 ','the web page']];
+function savePlace(id,q,p,looked,list){const s=sheet(q.update?'Save the new details?':'What do you want to save?');if(!s)return;s.box.append(el('b','',p.name));const picks=[];
+ for(const [k,icon] of PARTS)if(p[k]){const l=el('label','pick'),b=el('input');b.type='checkbox';b.checked=true;l.append(b,el('span','',icon+p[k]));s.box.append(l);picks.push([k,b])}
+ const miss=PARTS.filter(([k])=>!p[k]).map(x=>x[2]);
+ s.box.append(el('div','what',(miss.length?'Not found: '+miss.join(', ')+'. ':'')+(p.hours?'Opening hours can be wrong or change, for example on holidays. ':'')+'This cost about $'+Math.max(.01,q.cost||0).toFixed(2)+'.'));
+ s.button('Save to the note',()=>{s.close();const it=items[id];if(!it)return;const old=q.update&&placesOf(it).find(x=>x.id===q.update),o={id:old?old.id:uid()+Math.random().toString(36).slice(2,8),ts:Math.max(Date.now(),old?old.ts+1:0),q:old&&old.q||q.first||q.name,name:p.name};
+  for(const [k,b] of picks)if(b.checked)o[k]=p[k];if(p.source||p.web)o.src=p.source||p.web;it.places=[...placesOf(it).filter(x=>x.id!==o.id),o];const v=HeadspaceSync.clean({id:it.id,title:'x',places:it.places});it.places=v.places||[];opened.add(o.id);save(it);undoBar('Saved '+p.name,null,4000)});
+ if(miss.length&&!looked&&!q.exact)s.button('Look for what is missing',()=>{s.close();lookUp(id,{name:p.name,near:p.address||q.near,line:q.line,exact:true,base:p,first:q.name,cost:q.cost})});
+ if(list)s.button('Back',()=>{s.close();choose(id,q,list)});s.button('Cancel',s.close)}
+function spotRow(it,p){const d=el('details','spot');d.open=opened.has(p.id);d.ontoggle=()=>d.open?opened.add(p.id):opened.delete(p.id);d.append(el('summary','','📍 '+p.name));
+ const line=(...x)=>{const r=el('div','line');r.append(...x);d.append(r)};
+ if(p.address)line(anchor({kind:'place',href:HeadspaceLinks.map(p.name+', '+p.address)},'🗺️ '+p.address));
+ if(p.phone)line(anchor({kind:'phone',href:'tel:'+p.phone.replace(/\(0\)/g,'').replace(/[^+\d]/g,'')},'📞 '+p.phone));if(p.hours)line('🕒 '+p.hours);
+ if(p.web)line(anchor({kind:'web',href:p.web},'🌐 '+host(p.web)));
+ d.append(el('div','line dim',(p.src?'From '+host(p.src)+', ':'')+new Date(p.ts).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})));
+ const acts=el('div','acts');if(claudeKey()){const up=el('button','','Update');up.onclick=()=>lookUp(it.id,{name:p.name,near:p.address||town(),exact:true,update:p.id,base:{name:p.name}});acts.append(up)}
+ const no=el('button','','Remove');no.onclick=()=>{const was=placesOf(it);it.places=was.filter(x=>x.id!==p.id);save(it);undoBar('Removed '+p.name,()=>{const now=items[it.id];if(!now)return;now.places=[...placesOf(now),{...p,ts:Date.now()+1}];save(now)},6000)};acts.append(no);d.append(acts);return d}
+const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
+// Words selected in a note can be looked up too, for names that the app does not notice.
+let pickTimer=0;document.addEventListener('selectionchange',()=>{clearTimeout(pickTimer);pickTimer=setTimeout(()=>{const old=$('pickbar'),g=getSelection(),t=g.isCollapsed?'':g.toString().trim(),n=g.anchorNode,e=n&&(n.nodeType===1?n:n.parentElement),live=e&&e.closest('.live'),card=live&&live.closest('.card[data-id]');if(old)old.remove();
+ if(!card||!live.contains(g.focusNode)||t.length<2||t.length>80||t.includes('\n')||!claudeKey()||$('linkmenu'))return;const id=card.dataset.id,line=live.textContent.split('\n').find(x=>x.includes(t))||'',b=el('button','','🔎 Look up '+t);b.id='pickbar';
+ b.onpointerdown=k=>k.preventDefault();b.onclick=()=>{b.remove();g.removeAllRanges();if(document.activeElement)document.activeElement.blur();lookUp(id,{name:t,line:line.trim()})};document.body.append(b)},350)});
 const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 // Only what is typed under Add, or photos chosen for it, is sent to Claude. Never other notes.
 // keep: the photos are also saved, with the first note, or as a note of their own if Claude cannot sort them.
@@ -657,7 +712,7 @@ function commit(next){items=next;saved={};for(const it of Object.values(items))s
 function personalDoc(){const own={},views=famOn()?{...fam.views}:{};
  for(const it of Object.values(items)){if(!it.shared||fam.pending[it.id])own[it.id]=it;if(it.shared)views[it.id]=HeadspaceSync.viewOf(it)}
  for(const id of Object.keys(fam.deleted))delete views[id];
- return{items:own,deleted,views,family:fam.ref}}
+ return{items:own,deleted,views,family:fam.ref,home}}
 // theirs: a private note here with an id from the family file was shared on another device.
 // left: notes that just left the personal file. If they were shared, late changes made here still count.
 let justLeft={};
@@ -667,7 +722,7 @@ function setRef(ref){const of=ref&&!ref.none?ref.driveId+'/'+ref.id:'';
  if(of!==fam.of){for(const it of Object.values(items))if(it.shared){if(fam.pending[it.id]){queue(photosOf(it));delete it.shared;delete it.by;saved[it.id]=JSON.stringify(it)}else{for(const p of photosOf(it))HeadspacePhotos.del(p.id).catch(()=>{});delete items[it.id];delete saved[it.id]}}
   fam={ref,of,deleted:{},views:{},pending:{}};F.known=null;F.rev=-1;famMsg=''}
  fam.ref=ref}
-function takePersonal(m){const now=Date.now(),moved=JSON.stringify(m.family)!==JSON.stringify(fam.ref);if(moved)setRef(m.family);
+function takePersonal(m){if(m.home&&JSON.stringify(m.home)!==JSON.stringify(home))keepHome(m.home);const now=Date.now(),moved=JSON.stringify(m.family)!==JSON.stringify(fam.ref);if(moved)setRef(m.family);
  if(!moved&&HeadspaceSync.same(personalDoc(),m)){deleted=m.deleted;backup();return}
  deleted=m.deleted;fam.views=m.views;const next={};
  for(const it of Object.values(items))if(!it.shared&&!m.items[it.id])justLeft[it.id]=it;
@@ -705,12 +760,15 @@ function setOwnKey(k){ownKey=k;try{if(k)localStorage.setItem(KEYS.claude,k);else
 const keyMine=()=>!!fam.claude&&!!fam.claude.key&&fam.claude.by===myId();
 function shareKey(key){fam.claude={ts:Math.max(Date.now(),fam.claude?fam.claude.ts+1:0),...(key?{by:myId(),key}:{none:true})};changed()}
 async function lookForKey(){const k=await od.claudeKey();keyLooked=true;setOwnKey(k);if(famOn()&&keyMine()&&fam.claude.key!==k)shareKey(k)}
+let hadKey=false;
 function showClaude(){const key=claudeKey(),shared=famOn()&&fam.claude&&fam.claude.key;
  $('sort').style.display=key?'':'none';$('photo').style.display=key||canKeep()?'':'none';
- $('noSort').hidden=!!key||signedIn()&&!keyLooked;$('noSort').textContent=signedIn()?'Claude can sort this for you, but no Claude key was found. See Settings, Claude.':'Sign in with Microsoft to let Claude sort this for you.';
- $('claudeText').textContent=(key?'Claude can sort what you write under Add, and photos when you choose that. '+(ownKey?'It uses the Claude key you saved in Abroad.':'It uses the key that is shared in the family folder.')+' Only that text or photo is sent to Claude, not your other notes.'
+ if(!!key!==hadKey){hadKey=!!key;setTimeout(render)} // Look up is on the notes only with a key
+ $('townRow').hidden=!key;$('noSort').hidden=!!key||signedIn()&&!keyLooked;$('noSort').textContent=signedIn()?'Claude can sort this for you, but no Claude key was found. See Settings, Claude.':'Sign in with Microsoft to let Claude sort this for you.';
+ $('claudeText').textContent=(key?'Claude can sort what you write under Add, and photos when you choose that. '+(ownKey?'It uses the Claude key you saved in Abroad.':'It uses the key that is shared in the family folder.')+' Only that text or photo is sent to Claude, not your other notes. When you look up a place, only its name, the line it is on and the area are sent.'
   :signedIn()?'No Claude key was found. Save one in Abroad, with the same Microsoft account, or ask the person with the family folder to share theirs.':'Sign in with Microsoft to use Claude for sorting.')+(shared&&keyMine()?' Your key is shared with the family.':'');
  $('claudeLook').hidden=!signedIn()||!!ownKey;$('claudeShare').hidden=!(famOn()&&ownKey&&(!shared||keyMine()));$('claudeShare').textContent=shared?'Stop sharing the key':'Let the family use my key'}
+$('town').value=town();$('town').onchange=()=>setTown($('town').value);
 $('claudeLook').onclick=async()=>{$('claudeText').textContent='Looking…';try{await lookForKey()}catch(e){showClaude();$('claudeText').textContent=odText(e)}};
 $('claudeShare').onclick=()=>{if(keyMine()){if(confirm('Stop sharing? The key is removed from the family folder. To be sure that nobody can use it any more, also replace it at Anthropic.'))shareKey('')}
  else if(confirm('Let the family use your Claude key? It is saved in the family folder, where everyone in it can read it, and what they sort is charged to your Claude account.'))shareKey(ownKey)};

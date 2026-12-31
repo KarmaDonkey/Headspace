@@ -50,6 +50,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.14 (looking up places) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.** Tested only
+  with made-up answers. To check after publishing: a real search, what it costs, and selecting words on an iPhone.
 - **v1.13 (iPhone calendar), published 2026-12-31.** The user has to try it on their iPhone.
 - **v1.12 (maps and calendar), published 2026-12-31.** To check on
   a real iPhone: that the share sheet offers Calendar, and that Maps opens from the Home Screen app.
@@ -80,10 +82,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 13. v1.11 Photos on notes, for receipts and letters (see "Photos"). Left out: pasting pictures, PDFs, text search
 14. v1.12 Street addresses open in Maps, named places are found in Maps, dates and alarms go to the calendar (see
     "Maps and calendar"). v1.13: a new way to the iPhone calendar
-    - v1.14, design proposed 2026-12-31, not told to build yet: Look up a place with Claude. The person taps,
-      Claude searches the web, the person picks one of the candidates and then what to save (address, phone,
-      opening hours, website). Saved as a folded row in the note with source and date. The area is a **fixed
-      home town in Settings** (the user's choice), unless the note names another town. Nothing is searched before a tap.
+    - v1.14 Look up a place with Claude (see "Looking up places")
     - v1.15, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
       list (the user's idea). Swipe right to put a note there, left archives as now; the archive is the step before
       deleting. A folded section above Archive, with a search box; alarms off; Move to list; no delete there.
@@ -181,6 +180,19 @@ Claude key.
 - **Model:** Claude Opus 5.6, which needs 30-day data retention at Anthropic. Effort medium, answers
   bound to a schema, fallback to another Claude model if the first declines.
 - Only the text under Add, or the photo (at most 2000 px), is sent. Never other notes.
+
+## Looking up places (v1.14)
+
+- With a Claude key, named places get "Look up" (and Maps beside it). Also from words selected in a note, and from Edit.
+  `links.js` also finds kinds of places, such as "ring vårdcentralen" or "Ersboda vårdcentral".
+- `findPlaces` in `ai.js`: Claude searches (at most 5) and opens pages (at most 4), and answers in a fixed form with up
+  to 6 places. It must leave out what it did not find. Sent: the name, its line and the area. Nothing is sent before a tap.
+- The person picks the place, then what to save. "Look for what is missing" searches once more for that place only.
+- Saved in the note as `places: [{ id, ts, q, name, address, phone, hours, web, src }]`, merged by id, newest `ts` wins.
+  `schema: 4`, so that older versions, which would drop them, leave the file alone until they are updated.
+- The area is the **home town**, `home: { ts, town }` in the personal file (never in the family file), so it is the same
+  on all the person's devices. A town on the same line goes first.
+- The cost shown is worked out from the tokens and searches with the prices in `ai.js` (`PRICE`); change them with the model.
 
 ## Maps and calendar (v1.12)
 

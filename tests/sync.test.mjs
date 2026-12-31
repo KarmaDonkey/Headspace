@@ -59,9 +59,9 @@ test('steps added at the same time are both kept, in the same order everywhere',
 test('files it does not understand are refused', () => {
   for (const f of [null, {}, [], { app: 'headspace', kind: 'personal', schema: 1 }, { app: 'headspace', kind: 'personal', schema: 1, items: [null] }, { app: 'headspace', kind: 'personal', schema: 1, items: [{ id: 'a"', title: 'x' }] }])
     assert.throws(() => S.fromFile(f), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 4, items: [] }), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 5, items: [] }), /newer_file/);
   assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 2, items: [] }), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 4, items: [] }, 'family'), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 5, items: [] }, 'family'), /newer_file/);
   assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 2, items: [] }, 'family'), /bad_file/);
   assert.throws(() => S.fromFile(S.toFile(doc(raw())), 'family'), /bad_file/);
 });
@@ -172,4 +172,19 @@ test('photos: added on two devices, both stay; a removed one stays removed; the 
 test('photos: a strange list is cleaned', () => {
   assert.deepEqual(raw({ photos: [null, { id: '../x', ts: 5 }, { id: 'ok', ts: 5, z: 1 }, { id: 'ok', ts: 6 }, { id: 'q' }] }).photos, [{ id: 'ok', ts: 5 }]);
   assert.equal(raw({ photos: 'x' }).photos, undefined);
+});
+
+test('places: both stay, the newest update wins, a removed one stays removed; the file gets schema 4', () => {
+  const p = (id, ts, o) => ({ id, ts, name: 'Glass', ...o });
+  const a = edit(raw(), T + 1, (i) => { i.places = [p('p1', T + 1, { phone: '1' })]; }), b = edit(raw(), T + 2, (i) => { i.places = [p('p2', T + 2)]; });
+  const m = S.merge(doc(a), doc(b), T + 3), file = S.toFile(m); assert.deepEqual(m.items.a.places.map((x) => x.id), ['p1', 'p2']); assert.equal(file.schema, 4); assert.ok(S.same(m, S.fromFile(file)));
+  const newer = edit(m.items.a, T + 5, (i) => { i.places[0] = p('p1', T + 5, { phone: '2' }); }); assert.equal(S.merge(doc(newer), m, T + 6).items.a.places[0].phone, '2');
+  const none = edit(newer, T + 9, (i) => { i.places = []; }); assert.equal(S.merge(doc(none), m, T + 10).items.a.places, undefined); assert.equal(S.toFile(doc(none)).schema, 1);
+});
+test('places: only safe web addresses are kept', () => {
+  assert.deepEqual(raw({ places: [{ id: 'p', ts: 1, name: ' A ', web: 'javascript:alert(1)', src: 'https://a.se/x', hours: 5, z: 1 }, { id: 'q', ts: 1 }] }).places, [{ id: 'p', ts: 1, name: 'A', src: 'https://a.se/x' }]);
+});
+test('the home town follows the person, never the family file', () => {
+  const a = { ...doc(raw()), home: { ts: 5, town: 'Lund' } }, b = { ...doc(raw()), home: { ts: 9, town: 'Oslo' } }, m = S.merge(a, b, T);
+  assert.equal(m.home.town, 'Oslo'); assert.equal(S.fromFile(S.toFile(m)).home.town, 'Oslo'); assert.equal(S.toFile(m, 'family').home, undefined); assert.equal(S.toFile(doc(raw())).home, undefined); assert.ok(!S.same(a, b));
 });
