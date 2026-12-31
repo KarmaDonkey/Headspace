@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.16** (sums and the shopping list), published 2026-12-31 after the user's yes.
+- **Live: v1.17** (Memories), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,7 +50,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
-- **v1.17 (Memories), built 2026-12-31, waiting for the user's yes to publish.** To check on a real iPhone: swiping right.
+- **v1.17 (Memories, the shopping list connects by itself, + New shop), published 2026-12-31.** To check on a real iPhone: swiping right.
 - **v1.16 (sums and the shopping list), published 2026-12-31.** Tested only against a
   made-up list. To check with the real one: connecting, and that Shoppinglist shows the things at once.
 - **v1.15 (timers and alarms from any text), published 2026-12-31.**
@@ -239,7 +239,8 @@ Claude key.
   project: `{ activeTrip: { stores: [{ id, name, items: [{ id, t, qty, cat, by, d }] }] }, archive, members, barcodes }`.
   If that format changes, `shopping.js` must change too, like Gustaf. Shoppinglist fills in `cat` itself.
 - The family apps share one address, so when Shoppinglist keeps its connection in the same storage
-  (`shoppinglista-sync-v1`: url, anonKey, code) Headspace finds it and asks once. Only read, never changed. On iPhone
+  (`shoppinglista-sync-v1`: url, anonKey, code) Headspace uses it by itself (`autoShop`, since v1.17). Only read, never changed. A
+  changed one is taken over once; after Disconnect only the person connects again. On iPhone
   each Home Screen icon has its own storage, so both must be opened from Familjeappar for that. Not confirmed on an iPhone.
 - Otherwise the connection is what "Kopiera allt" in Shoppinglist gives. It is kept on the device and in the personal file in
   OneDrive (`shop`), never in the family file, the export or the code. Sign out removes it from the device.

@@ -121,7 +121,7 @@ a.call{overflow-wrap:anywhere}a.call.wait{pointer-events:none;opacity:.6}#list .
 #linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
 #linkmenu.form{justify-content:flex-start}#linkmenu.form .sheet{border-radius:0 0 16px 16px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
 #linkmenu label{display:block;color:var(--dim);font-size:13px;padding-top:8px}#linkmenu label.pick{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:16px;line-height:24px;padding:12px 0;border-top:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere}#linkmenu .pick input{width:20px;height:20px;margin:2px 0;flex:none}
-#linkmenu select{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}#linkmenu .pick.off{opacity:.5}
+#linkmenu [hidden]{display:none!important}#linkmenu select{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}#linkmenu .pick.off{opacity:.5}
 #linkmenu input:not([type=checkbox]){width:100%;font-size:16px;min-height:44px}#linkmenu button small{display:block;font-weight:400;font-size:13px;color:var(--dim);line-height:18px}#linkmenu button.two{line-height:22px;padding:10px 0}
 #list .card .spot summary{line-height:32px;font-weight:700}#list .card .spot .line{line-height:32px;white-space:pre-line;overflow-wrap:anywhere}#list .card .spot .acts{display:flex;gap:24px;height:32px;margin:0}#list .card .spot .acts button{height:32px;min-height:32px;margin:0;padding:0;line-height:32px}
 #pickbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:8;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:12px 18px;border:0;border-radius:14px;background:#353241;color:#cbb8ff;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.3)}
@@ -233,7 +233,7 @@ body.dark .fold::after{background:#6a5a9e}
 const APP_VERSION='1.17';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
- ['1.17','31 Dec 2026',['Memories: swipe a note to the right to keep it without having it in the list. You find it under Memories, above the archive, and can search there. Swiping left still archives.']],
+ ['1.17','31 Dec 2026',['Memories: swipe a note to the right to keep it without having it in the list. You find it under Memories, above the archive, and can search there. Swiping left still archives.','The shopping list connects by itself when Shoppinglist is found on the device. + New shop writes in a shop that is not in the list.']],
  ['1.16','31 Dec 2026',['Sums: write "150 plus 75 plus 10" and tap the row to put the answer in the note. Amounts written as a list are added up when the note is about expenses.','Add to shopping list: a note with things to buy can put them on Gemensam in Shoppinglist. Connect it once: tap 🛒, or Settings, Shopping list.']],
  ['1.15','31 Dec 2026',['Timers and alarms from what you write in an old note too: "sleep for 10 min" or "at 14:30" in the title, the text or a note gets a row to tap. Nothing is set until you tap it.']],
  ['1.14','31 Dec 2026',['Look up a place with Claude: tap 🔎 Look up on a place you wrote about, choose the right one, and choose what to save: address, phone, opening hours and web page.','Settings, Claude: write your home town once, so Claude knows where to look.','Missed a name? Tap the text, select the words and tap Look up. Or tap ⋯ and Look up a place.']],
@@ -253,7 +253,7 @@ const VERSIONS=[
  ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',home:'headspace.home.v1',shop:'headspace.shop.v1',shopStore:'headspace.ui.shopStore.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',home:'headspace.home.v1',shop:'headspace.shop.v1',shopStore:'headspace.ui.shopStore.v1',shopSeen:'headspace.shopSeen.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
@@ -567,9 +567,15 @@ let shop=null;try{shop=HeadspaceShopping.clean(JSON.parse(localStorage.getItem(K
 const shopOn=()=>!!shop&&!shop.none,CART='🛒 ';
 // The family apps share one address. Opened from the same place, such as Familjeappar, Headspace can read (never change) the connection Shoppinglist keeps on this device.
 function foundShop(){try{const v=JSON.parse(localStorage.getItem('shoppinglista-sync-v1'));return v?HeadspaceShopping.clean({ts:1,url:v.url,key:v.anonKey,code:v.code}):null}catch(e){return null}}
+// Connects by itself. ts 1: a connection or a Disconnect from another device wins over it. One that is changed in Shoppinglist
+// is taken over once, so two devices with different ones do not take turns. After Disconnect only the person connects again.
+let finding=null;
+const autoShop=()=>finding=finding||(async()=>{if(shop&&shop.none)return'';const f=foundShop();if(!f)return'';const sig=HeadspaceSync.hash([f.url,f.key,f.code].join('\n'))+'',seen=localStorage.getItem(KEYS.shopSeen),mark=()=>{try{localStorage.setItem(KEYS.shopSeen,sig)}catch(e){}};
+ if(shopOn()&&(seen===null||seen===sig||['url','key','code'].every(k=>shop[k]===f[k]))){mark();return''}
+ const was=shop;try{await HeadspaceShopping.read(f)}catch(e){return shopError(e)}if(shop===was){keepShop({...f,ts:shopOn()?Math.max(Date.now(),shop.ts+1):1});rev++;syncSoon()}mark();return''})().finally(()=>finding=null);
 async function connectShop(c){try{await HeadspaceShopping.read(c)}catch(e){return shopError(e)}keepShop({...c,ts:Math.max(Date.now(),(shop?shop.ts:0)+1)});rev++;syncSoon();return''}
 function keepShop(v){shop=v;try{v?localStorage.setItem(KEYS.shop,JSON.stringify(v)):localStorage.removeItem(KEYS.shop)}catch(e){}showShop()}
-function showShop(){$('shopText').textContent=shopOn()?'Connected to Gemensam in Shoppinglist. Things you add are seen by everyone who shares that list.':'Put things from a note on Gemensam in Shoppinglist. '+(foundShop()?'Your list was found on this device: tap Use the list in Shoppinglist.':'If you open both apps from Familjeappar, the list is found by itself. Or open ⚙ in Shoppinglist, tap Kopiera allt, and paste it here.');$('shopPaste').hidden=$('shopOn').hidden=shopOn();$('shopOff').hidden=!shopOn();$('shopFound').hidden=shopOn()||!foundShop()}
+function showShop(){$('shopText').textContent=shopOn()?'Connected to Gemensam in Shoppinglist. Things you add are seen by everyone who shares that list.':'Put things from a note on Gemensam in Shoppinglist. '+(foundShop()?'Your list was found on this device: tap Use the list in Shoppinglist.':'Open both apps from Familjeappar once, and the list is connected by itself. Or open ⚙ in Shoppinglist, tap Kopiera allt, and paste it here.');$('shopPaste').hidden=$('shopOn').hidden=shopOn();$('shopOff').hidden=!shopOn();$('shopFound').hidden=shopOn()||!foundShop()}
 const shopError=e=>({network:'No contact with the shopping list. Check the internet connection.',refused:'The shopping list did not accept the connection. Copy it again in Shoppinglist.',no_list:'The shopping list was not found. Open Shoppinglist and check that it is connected.',unknown_form:'The shopping list looks different from what Headspace knows. Nothing was changed.',busy:'Someone else is changing the shopping list right now. Try again.'}[e&&e.code]||'The shopping list did not answer as it should. Try again later.');
 // all: the person asked for it, so every open step counts, or else the lines of the text, or the title.
 function shopThings(it,all){const H=HeadspaceShopping,open=it.steps.filter(s=>!s.done).map(s=>s.t),lines=[...open,...(it.note||'').split('\n')].filter(l=>l.trim()&&!TOTAL.test(l)),titled=H.TITLE.test(it.title);
@@ -580,6 +586,7 @@ function shopRow(it){if(!suggest)return[];const sent=sentTo(it),left=shopThings(
  const r=el('div','step'),b=el('button','asLink','🛒 Add to shopping list');b.onclick=()=>toShop(it.id);r.append(b);return[r]}
 async function toShop(id,all){const it=items[id];if(!it)return;const H=HeadspaceShopping,sent=sentTo(it),things=shopThings(it,all),copy=['Copy as a list',(b,close)=>navigator.clipboard.writeText(things.map(t=>t.t+(t.qty?', '+t.qty:'')).join('\n')).then(()=>{b.textContent='Copied';setTimeout(close,700)},()=>b.textContent='Could not copy'),'stay'];
  if(!things.length){menu('There is nothing to buy in this note.',[]);return}
+ if(!shopOn()&&!(shop&&shop.none)&&foundShop()){const bad=await autoShop();if(bad&&!shopOn()){menu(bad,[['Try again',()=>toShop(id,all)],copy]);return}}
  const found=shopOn()?null:foundShop();
  if(found){menu('Use the list in Shoppinglist? Headspace found Gemensam on this device. You only do this once.',[['Connect',async()=>{const bad=await connectShop(found);if(bad)menu(bad,[['Try again',()=>toShop(id,all)],copy]);else toShop(id,all)}],copy]);return}
  if(!shopOn()){menu('Headspace is not connected to Shoppinglist yet. You do it once, in Settings.',[['Open Settings',()=>{page('settings',true,'settingsTitle');$('shop').scrollIntoView()}],copy]);return}
@@ -591,12 +598,13 @@ async function toShop(id,all){const it=items[id];if(!it)return;const H=Headspace
  let last='';try{last=localStorage.getItem(KEYS.shopStore)||''}catch(e){}
  const known=stores.map(x=>x.name).sort((a,b)=>a.localeCompare(b,'sv')),said=(HeadspaceLinks.find(it.title).find(x=>x.kind==='find')||{}).text||'',hit=known.filter(named).sort((a,b)=>b.length-a.length)[0];
  if(!hit&&said&&!known.some(n=>low(n)===low(said)))known.unshift(H.tidy(said));
- const lab=el('label','','Shop'),pickShop=el('select'),other=el('input');for(const n of known){const o=el('option','',n);o.value=n;pickShop.append(o)}const more=el('option','','Another shop…');more.value='';pickShop.append(more);
- pickShop.value=hit||(said?known.find(n=>low(n)===low(said)):known.find(n=>n===last))||known[0]||'';other.type='text';other.placeholder='Name of the shop';other.setAttribute('aria-label','Name of the shop');lab.append(pickShop);s.box.append(lab,other);
- const box=el('div');s.box.append(box);let picks=[];const store=()=>pickShop.value||other.value.trim();
- const show=()=>{const was=new Map(picks.map(p=>[p.raw,p.b.checked]));other.hidden=!!pickShop.value;const have=(stores.find(x=>low(x.name)===low(store()))||{items:[]}).items.map(low);box.textContent='';picks=[];
+ const lab=el('label','','Shop'),pickShop=el('select'),other=el('input');for(const n of known){const o=el('option','',n);o.value=n;pickShop.append(o)}
+ let fresh=!known.length;const swap=el('button','asLink');swap.type='button';
+ pickShop.value=hit||(said?known.find(n=>low(n)===low(said)):known.find(n=>n===last))||known[0]||'';other.type='text';other.placeholder='Name of the shop';other.setAttribute('aria-label','Name of the shop');lab.append(pickShop);s.box.append(lab,other,swap);
+ const box=el('div');s.box.append(box);let picks=[];const store=()=>fresh?other.value.trim():pickShop.value;
+ const show=()=>{const was=new Map(picks.filter(p=>!p.b.disabled).map(p=>[p.raw,p.b.checked]));lab.hidden=fresh;other.hidden=!fresh;s.o.classList.toggle('form',fresh);swap.textContent=fresh?'Choose from my shops':'+ New shop';swap.hidden=!known.length;const have=(stores.find(x=>low(x.name)===low(store()))||{items:[]}).items.map(low);box.textContent='';picks=[];
   for(const t of things){const name=store()?H.without(t.t,store()):t.t,on=have.includes(low(name)),l=el('label','pick'+(on?' off':'')),b=el('input');b.type='checkbox';b.disabled=on;b.checked=!on&&(was.has(t)?was.get(t):!sent.includes(low(name)));l.append(b,el('span','',name+(t.qty?', '+t.qty:'')+(on?' (already on the list)':'')));box.append(l);picks.push({raw:t,b,t:name,qty:t.qty})}};
- pickShop.onchange=show;other.onchange=show;show();
+ pickShop.onchange=other.oninput=show;swap.onclick=()=>{fresh=!fresh;show();if(fresh)other.focus()};show();
  s.button('Add',async b=>{const n=store(),go=picks.filter(p=>p.b.checked&&!p.b.disabled);if(!n){other.focus();return}if(!go.length)return;b.disabled=true;b.textContent='Adding…';
   try{const added=await H.add(shop,n,go,(od&&od.cfg.name||'').split(' ')[0]||'Headspace');try{localStorage.setItem(KEYS.shopStore,n)}catch(e){}s.close();const now=items[id];
    if(added.length&&now){now.log=[...(now.log||[]),{ts:Date.now(),note:true,text:CART+'Added to '+H.tidy(n)+': '+added.join(', ')}];save(now)}undoBar(added.length?'Added '+added.length+' to '+H.tidy(n):'Already on the list',null,5000)}
@@ -605,6 +613,7 @@ async function toShop(id,all){const it=items[id];if(!it)return;const H=Headspace
 $('shopOn').onclick=async()=>{const c=HeadspaceShopping.decode($('shopPaste').value);if(!c){$('shopMsg').textContent='That is not a connection from Shoppinglist. Tap Kopiera allt there, and paste it here.';return}
  useShop(c)};
 const useShop=async c=>{$('shopMsg').textContent='Connecting…';const bad=await connectShop(c);$('shopMsg').textContent=bad;if(!bad)$('shopPaste').value=''};
+autoShop();document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoShop()});
 $('shopFound').onclick=()=>{const c=foundShop();if(c)useShop(c);else showShop()};
 $('shopOff').onclick=()=>{keepShop({ts:Math.max(Date.now(),(shop?shop.ts:0)+1),none:true});$('shopMsg').textContent='Disconnected. The shopping list itself is not changed.';rev++;syncSoon()};
 showShop();
