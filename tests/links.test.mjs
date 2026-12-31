@@ -29,3 +29,34 @@ test('ordinary text has no links', () => {
 test('several, in order, each once', () => {
   assert.deepEqual(unique(find('08-123 45 67, a@b.se, www.tandis.se och https://www.tandis.se/')).map((x) => x.kind), ['phone', 'mail', 'web']);
 });
+
+const NOW = new Date(2026, 11, 30, 12).getTime(), all = (s) => globalThis.HeadspaceLinks.find(s, NOW), kinds = (s) => all(s).map((x) => x.kind + ':' + x.text);
+test('street addresses open in maps', () => {
+  for (const [s, want] of [['Storgatan 12, 113 45 Stockholm', 'Storgatan 12, 113 45 Stockholm'], ['Möte på Norra Storgatan 12 B i Umeå kl 9', 'Norra Storgatan 12 B i Umeå'], ['10 Downing Street, London.', '10 Downing Street, London'], ['Sukhumvit Soi 11, Bangkok', 'Sukhumvit Soi 11, Bangkok']]) assert.deepEqual(kinds(s), ['place:' + want]);
+  assert.deepEqual(kinds('Götgatan 12 08-123 45 67'), ['place:Götgatan 12', 'phone:08-123 45 67']);
+  assert.deepEqual(kinds('cykelvägen 3 km, 1/2 dl mjölk'), []);
+  assert.match(all('Storgatan 12')[0].href, /^https:\/\/(maps\.apple\.com|www\.google\.com)\/.*Storgatan%2012$/);
+});
+test('places with a name can be found in maps', () => {
+  assert.deepEqual(kinds("köp glass på Kenny's Gelato"), ["find:Kenny's Gelato"]);
+  assert.deepEqual(kinds('på ICA Maxi och till Clas Ohlson'), ['find:ICA Maxi', 'find:Clas Ohlson']);
+  for (const s of ['från Lisa', 'möte på Teams', 'at Christmas Eve', 'Ring Anna Berg']) assert.deepEqual(kinds(s), []);
+});
+test('dates, with and without year and time', () => {
+  const at = (s) => { const [x] = all(s); return x && [new Date(x.start).toString().slice(4, 21), x.allDay]; };
+  assert.deepEqual(at('Tandläkaren den 15 januari kl 9'), ['Jan 15 2027 09:00', false]);
+  assert.deepEqual(at('kl 14.30 den 3 mars 2028'), ['Mar 03 2028 14:30', false]);
+  assert.deepEqual(at('January 5th at 3pm'), ['Jan 05 2027 15:00', false]);
+  assert.deepEqual(at('Betala senast 31 dec'), ['Dec 31 2026 00:00', true]);
+  assert.deepEqual(at('30 dec'), ['Dec 30 2026 00:00', true]);
+  assert.deepEqual(at('2027-02-28'), ['Feb 28 2027 00:00', true]);
+  for (const s of ['2027-02-30', '45 januari', 'maj', 'kl 9']) assert.equal(at(s), undefined);
+  assert.equal(all('1 mars kl 9\n2 mars kl 10').map((x) => new Date(x.start).getHours()).join(), '9,10');
+});
+test('the calendar file and the calendar links', () => {
+  const L = globalThis.HeadspaceLinks, [x] = all('15 januari kl 9'), e = { ...x, title: 'Läkare; ta med ' + 'å'.repeat(60), where: 'Storgatan 1, Umeå' }, f = L.ics(e, 'a', NOW), whole = f.replace(/\r\n /g, '');
+  assert.ok(whole.includes('DTSTART:20270115T090000\r\nDTEND:20270115T100000')); assert.ok(whole.includes('SUMMARY:Läkare\\; ta med')); assert.ok(whole.includes('LOCATION:Storgatan 1\\, Umeå'));
+  assert.ok(f.endsWith('END:VCALENDAR\r\n')); for (const l of f.split('\r\n')) assert.ok(Buffer.byteLength(l) <= 75);
+  const [d] = all('31 dec'), day = { ...d, title: 'x' }; assert.ok(L.ics(day, 'a').includes('DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101'));
+  assert.ok(decodeURIComponent(L.google(day)).includes('dates=20261231/20270101')); assert.ok(decodeURIComponent(L.outlook(e)).includes('startdt=2027-01-15T09:00:00'));
+});

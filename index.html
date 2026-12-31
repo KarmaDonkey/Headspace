@@ -115,7 +115,7 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #viewer img{max-width:100%;max-height:100%;transform-origin:0 0;-webkit-user-drag:none;-webkit-touch-callout:none}
 #viewer .bar{padding:calc(6px + env(safe-area-inset-top)) 18px 6px;min-height:56px}#viewer .bar:last-child{padding:6px 18px 34px}
 #viewer button{border:0;background:none;color:#cbb8ff;font-weight:700;min-width:44px;min-height:44px;padding:0 4px}#viewer button:disabled{opacity:.3}
-a.call{overflow-wrap:anywhere}.link{color:var(--acc);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+a.call{overflow-wrap:anywhere}#list .card button.asLink{flex:1;text-align:left;padding:0;margin:0;height:auto;min-height:32px;line-height:32px;border-radius:0;font-weight:700;text-decoration:underline;overflow-wrap:anywhere}.link{color:var(--acc);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #linkmenu{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:flex-end}
 #linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
 #linkmenu .what{color:var(--dim);overflow-wrap:anywhere;line-height:24px;padding:4px 0 8px}
@@ -167,6 +167,8 @@ body.dark .fold::after{background:#6a5a9e}
 <section class="card" id="linkset"><h2>Links</h2>
  <div class="dim">Web addresses, e-mail addresses and phone numbers in your notes. Collected: one row for each, under the text. In the text: tap one where it stands to open, copy or edit it.</div>
  <div class="acts" role="group" aria-label="Links"><button data-links="">Collected</button><button data-links="text">In the text</button></div>
+ <div class="dim">Suggest maps for addresses and places, and the calendar for dates and alarms.</div>
+ <div class="acts" role="group" aria-label="Maps and calendar"><button data-suggest="yes">On</button><button data-suggest="no">Off</button></div>
 </section>
 <section class="card" id="cloud"><h2>OneDrive</h2>
  <div class="dim" id="account"></div>
@@ -211,9 +213,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="photos.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.11';
+const APP_VERSION='1.12';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.12','31 Dec 2026',['Street addresses open in Maps, and places with a name, such as Clas Ohlson, can be found there.','Dates and alarms can be added to your calendar.','"15 January at 9:00" now sets the alarm on that date, not on the next 9:00.','Settings, Links: turn the suggestions for maps and calendar off if you do not want them.']],
  ['1.11','31 Dec 2026',['Photos: tap 📎 on a note, or Photo under Add, for receipts and letters.','Under Add you choose to keep the photo, to let Claude read it, or both. Nothing is sent to Claude unless you choose it.','Tap a photo to see it large, zoom, share or remove it. Photos are saved in your OneDrive, or in the family folder for shared notes.']],
  ['1.10','31 Dec 2026',['Web addresses and e-mail addresses work like phone numbers: a row under the text opens them.','Settings, Links: choose rows under the text, or links in the text that ask if you want to open, copy or edit.','Claude gives a web address a readable title.']],
  ['1.9','31 Dec 2026',['When everything is saved, a small line at the bottom says so. Problems are still shown at the top.','Add closes when a note is saved, and you can undo for a while.','The strip at the bottom goes back to its place after typing.']],
@@ -228,7 +231,7 @@ const VERSIONS=[
  ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
@@ -253,7 +256,7 @@ function unshare(id){const old=items[id];if(!old||!old.shared)return;const it=He
  if(drafts[id]){drafts[it.id]=drafts[id];delete drafts[id]}
  const at=Math.max(Date.now(),HeadspaceSync.latest(old)+1);fam.deleted[id]=at;if(fam.pending[id])deleted[id]=at;delete fam.pending[id];delete items[id];delete saved[id];save(it)};
 function minutes(t){const m=t.match(/(\d+(?:[.,]\d+)?)\s*(timmar|timme|tim|hours|hour|hrs|hr|h|minuter|minutes|minute|minut|min)(?![a-zåäö])/i);if(!m)return 0;return parseFloat(m[1].replace(',','.'))*(/^(t|h)/i.test(m[2])?60:1)}
-function clock(t){const m=t.match(/(?:^|\s)(?:kl\.?|at(?=\s*\d{1,2}[:.]\d{2}))\s*(\d{1,2})(?:[:.](\d{2}))?/i);if(!m||+m[1]>23||+(m[2]||0)>59)return 0;const d=new Date();d.setHours(+m[1],+(m[2]||0),0,0);if(d<=new Date())d.setDate(d.getDate()+1);return d.getTime()}
+function clock(t){const m=t.match(/(?:^|\s)(?:kl\.?|at(?=\s*\d{1,2}[:.]\d{2}))\s*(\d{1,2})(?:[:.](\d{2}))?/i);if(!m||+m[1]>23||+(m[2]||0)>59)return 0;const on=HeadspaceLinks.find(t).find(x=>x.kind==='date'),d=new Date(on?on.start:Date.now());d.setHours(+m[1],+(m[2]||0),0,0);if(on)return d>new Date()?d.getTime():0;if(d<=new Date())d.setDate(d.getDate()+1);return d.getTime()}
 const step=t=>({t,done:false,min:minutes(t),end:0,rang:false});
 function make(title,lines,note){const it={id:uid(),created:Date.now(),title,note:'',steps:[],at:clock(title),rang:false};
  if(note)it.note=lines;else{const l=lines.split('\n').map(s=>s.trim()).filter(Boolean);it.steps=(l.length?l:minutes(title)?[title]:[]).map(step); // a timer needs a step
@@ -267,8 +270,8 @@ function left(end){const s=Math.max(0,Math.round((end-Date.now())/1000)),h=Math.
 function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu')||a&&a.isContentEditable)return;const box=$('list'),focus=document.activeElement&&document.activeElement.dataset.draft;box.textContent='';
  const every=Object.values(items),all=every.filter(i=>!i.archived&&!i.hidden).sort(compare);
  $('demo').style.display=ready&&!every.length?'block':'none';
- for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v),it.collapsed));
-  if(it.at)h.append(el('span','time','⏰ '+(new Date(it.at).toDateString()===new Date().toDateString()?'':new Date(it.at).toLocaleDateString('en-GB',{weekday:'short'})+' ')+hm(it.at)));
+ for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v),it.collapsed,it.created));
+  if(it.at)h.append(el('span','time','⏰ '+(new Date(it.at).toDateString()===new Date().toDateString()?'':new Date(it.at).toLocaleDateString('en-GB',it.at-Date.now()<6*864e5?{weekday:'short'}:{day:'numeric',month:'short'})+' ')+hm(it.at)));
   if(it.collapsed&&photosOf(it).length){const f=el('span','time','📎 '+photosOf(it).length);f.setAttribute('role','img');f.setAttribute('aria-label',photosOf(it).length+' photos');h.append(f)}
   if(it.shared){const f=el('span','','👪');f.setAttribute('role','img');f.setAttribute('aria-label','Shared with the family');h.append(f)}
   gestures(h,c,it.id);const ed=el('button','edit','⋯');ed.setAttribute('aria-label','Edit '+it.title);ed.title='Edit';ed.onclick=()=>startEdit(it);h.append(ed);const fold=el('button','fold');fold.setAttribute('aria-label',(it.collapsed?'Expand ':'Collapse ')+it.title);fold.setAttribute('aria-expanded',!it.collapsed);
@@ -278,8 +281,8 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
    if(next){const t=el('span','time','⏳ '),v=el('span','',next.end>Date.now()?left(next.end):'Done!');v.dataset.end=next.end;t.append(v);h.insertBefore(t,fold)}c.append(h);if(!it.ring){const q=ringRow(it);if(q)c.append(q)}box.append(c);continue}
   c.append(h,el('div','dim','Created '+when(it.created)+(it.shared?' · Shared'+(it.by&&it.by.name?' by '+it.by.name:''):'')));
   const bell=ringRow(it);if(bell)c.append(bell);
-  if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v)));
-  if(!linkStyle)for(const x of linksIn(it))c.append(linkRow(x));
+  if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v),false,it.created));
+  for(const x of rowsFor(it))c.append(linkRow(it,x));
   if(photosOf(it).length){const r=el('div','photos');photosOf(it).forEach((p,i)=>r.append(thumbOf(it,p,i)));c.append(r)}
   it.steps.forEach(s=>{const r=stepRow(it.id,s);
    if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+(s.min>=60?String(+(s.min/60).toFixed(2))+' h':s.min+' min'));
@@ -287,7 +290,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
    c.append(r)});
   if(!it.steps.length){const r=stepRow(it.id);r.querySelector('.live').dataset.hint='Add a step';c.append(r)}
   const notes=(it.log||[]).filter(e=>e.note);
-  for(const e of notes){const n=el('div','note');n.append(el('div','dim',when(e.ts)),live('div','',e.text,'Note',(v,old)=>setNote(it.id,e.ts,v,old)));c.append(n)}
+  for(const e of notes){const n=el('div','note');n.append(el('div','dim',when(e.ts)),live('div','',e.text,'Note',(v,old)=>setNote(it.id,e.ts,v,old),false,it.created));c.append(n)}
   const row=el('div','row'),inp=el('input'),add=el('button','pen','✍️');add.setAttribute('aria-label','Add note');add.title='Add note';inp.placeholder='Note, e.g. what they said';inp.value=drafts[it.id]||'';inp.dataset.draft=it.id;
   inp.oninput=()=>drafts[it.id]=inp.value;
   add.onclick=()=>{const t=inp.value.trim();if(!t){inp.focus();return}delete drafts[it.id];inp.value='';(it.log=it.log||[]).push({ts:Date.now(),text:t,note:true});save(it)};
@@ -308,7 +311,7 @@ function startEdit(it){editing[it.id]={title:it.title,time:hhmm(it.at),note:it.n
 // One step on a card. Without s it is a new, empty row, which is saved only when something is written in it.
 function stepRow(id,s){const r=el('div','step'+(s&&s.done?' done':'')),b=el('input'),find=()=>items[id]&&items[id].steps.find(q=>q.id===r.dataset.sid);b.type='checkbox';if(s){r.dataset.sid=s.id;b.checked=s.done}
  const e=live('span','',s?s.t:'','Step',v=>{const it=items[id];if(!it)return;if(r.dataset.sid)setStep(id,r.dataset.sid,v);else if(v)putStep(r,it,v);
-  const now=find(),t=r.querySelector('button');if(t&&!(now&&now.min))t.remove()});
+  const now=find(),t=r.querySelector('button');if(t&&!(now&&now.min))t.remove()},false,items[id]&&items[id].created);
  b.setAttribute('aria-label',s?s.t:'Step');
  b.onchange=()=>{e.blur();const it=items[id],q=find();if(!q){b.checked=false;return}q.done=b.checked;q.end=0;if(it.steps.every(x=>x.done))it.rang=true;save(it)};
  e.addEventListener('blur',()=>setTimeout(()=>{if(!r.dataset.sid&&document.activeElement!==e)r.remove()},300));
@@ -363,11 +366,11 @@ function applyEdit(id,d){delete editing[id];const it=items[id];if(!it){render();
  if(d.time!==hhmm(it.at)){if(d.time){const x=new Date();const p=d.time.split(':');x.setHours(+p[0],+p[1],0,0);if(x<=new Date())x.setDate(x.getDate()+1);it.at=x.getTime();if(it.shared)it.ring='yes';}else{it.at=0;}it.rang=false}
  save(it)}
 let renderTimer=0,quiet=false;
-function live(tag,cls,text,label,commit,plain){const e=el(tag,(cls?cls+' ':'')+'live',text);try{e.contentEditable='plaintext-only'}catch(x){e.contentEditable='true'}
+function live(tag,cls,text,label,commit,plain,since){const e=el(tag,(cls?cls+' ':'')+'live',text);try{e.contentEditable='plaintext-only'}catch(x){e.contentEditable='true'}
  const editable=e.contentEditable;
  // A heading, or a text with links in it, becomes a text field first when it is tapped.
- const links=()=>!!linkStyle&&!plain&&HeadspaceLinks.find(e.textContent).length>0,lazy=()=>tag==='b'||links();
- const rest=()=>{if(lazy())e.removeAttribute('contenteditable');if(links())decorate(e,e.textContent)};
+ const links=()=>!!linkStyle&&!plain&&findIn(e.textContent,since).length>0,lazy=()=>tag==='b'||links();
+ const rest=()=>{if(lazy())e.removeAttribute('contenteditable');if(links())decorate(e,e.textContent,since)};
  e.edit=n=>{if(!e.isContentEditable){e.textContent=e.textContent;e.contentEditable=editable}e.focus();if(n==null||!e.firstChild)return;const g=getSelection();g.collapse(e.firstChild,Math.min(n,e.firstChild.length))};
  e.onclick=k=>{if(e.isContentEditable)return;const p=document.caretRangeFromPoint&&document.caretRangeFromPoint(k.clientX,k.clientY);let n=null;
    if(p&&e.contains(p.startContainer)){const x=document.createRange();x.selectNodeContents(e);x.setEnd(p.startContainer,p.startOffset);n=x.toString().length}e.edit(n)};
@@ -441,23 +444,40 @@ function under(){let o=$('under');if(!o){o=el('div');o.id='under';o.setAttribute
 function itemHistory(it){const d=el('details','dim');d.open=opened.has(it.id);d.ontoggle=()=>d.open?opened.add(it.id):opened.delete(it.id);d.append(el('summary','','History'));
  d.append(el('div','note','Created '+when(it.created)),el('div','note','Last modified '+when(HeadspaceSync.modified(it))));return d}
 // ---- Web addresses, e-mail addresses and phone numbers (links.js) ----
-const DO={web:['🔗 Open ','Open'],mail:['✉️ Email ','Email'],phone:['📞 Call ','Call']};
+const DO={web:['🔗 Open ','Open'],mail:['✉️ Email ','Email'],phone:['📞 Call ','Call'],place:['🗺️ Open in Maps: ','Open in Maps'],find:['🔎 Find in Maps: ','Find in Maps'],date:['📅 Add to calendar: ','Add to calendar']};
 let linkStyle='';try{linkStyle=localStorage.getItem(KEYS.links)==='text'?'text':''}catch(e){}
-const linksIn=it=>HeadspaceLinks.unique(HeadspaceLinks.find([it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n')));
-function anchor(x,text){const a=el('a','call',text);a.href=x.href;if(x.kind==='web'){a.target='_blank';a.rel='noopener noreferrer'}return a}
+let suggest=true;try{suggest=localStorage.getItem(KEYS.suggest)!=='no'}catch(e){}
+// Dates that have passed get no row.
+const findIn=(text,since)=>HeadspaceLinks.find(text,since).filter(x=>x.kind==='date'?suggest&&x.start>=new Date().setHours(0,0,0,0):suggest||x.kind!=='place'&&x.kind!=='find');
+const linksIn=it=>HeadspaceLinks.unique(findIn([it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n'),it.created));
+// The alarm is also something for the calendar, unless the same time is already in the text.
+function rowsFor(it){const all=linksIn(it),rows=linkStyle?[]:[...all];if(suggest&&it.at>Date.now()){const x=HeadspaceLinks.event(it.at,false);if(!all.some(y=>y.href===x.href))rows.push(x)}
+ const kinds=['web','mail','phone','place','find','date'];return rows.sort((a,b)=>kinds.indexOf(a.kind)-kinds.indexOf(b.kind))}
+function anchor(x,text){const a=el('a','call',text);a.href=x.href;if(['web','place','find'].includes(x.kind)){a.target='_blank';a.rel='noopener noreferrer'}return a}
 function copyTo(k,text){navigator.clipboard.writeText(text).then(()=>k.textContent='Copied',()=>k.textContent=text)}
-function linkRow(x){const r=el('div','step'),s=el('span'),k=el('button','','Copy');s.append(anchor(x,DO[x.kind][0]+x.label));k.onclick=()=>copyTo(k,x.text);r.append(s,k);return r}
+function linkRow(it,x){const r=el('div','step'),s=el('span'),k=el('button','','Copy');
+ if(x.kind==='date'){const b=el('button','asLink',DO.date[0]+x.label);b.onclick=()=>toCalendar(it,x,b);r.append(b);return r}
+ s.append(anchor(x,DO[x.kind][0]+x.label));k.onclick=()=>copyTo(k,x.text);r.append(s,k);return r}
 // Links in the text: a tap on one asks what to do, a tap beside it edits.
-function decorate(e,text){e.textContent='';let at=0;for(const x of HeadspaceLinks.find(text)){const a=el('span','link',x.text);a.tabIndex=0;a.setAttribute('role','button');
+function decorate(e,text,since){e.textContent='';let at=0;for(const x of findIn(text,since)){const a=el('span','link',x.text);a.tabIndex=0;a.setAttribute('role','button');
   a.onclick=k=>{if(e.isContentEditable)return;k.stopPropagation();ask(x,e,a)};a.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();k.stopPropagation();a.onclick(k)}};
   e.append(text.slice(at,x.index),a);at=x.index+x.text.length}e.append(text.slice(at))}
-function ask(x,e,from){if($('linkmenu'))return;const o=el('div'),box=el('div','sheet'),close=()=>{o.remove();if(from.isConnected)from.focus({preventScroll:true})};o.id='linkmenu';
- box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',x.text);box.tabIndex=-1;
- const go=anchor(x,DO[x.kind][1]),copy=el('button','','Copy'),edit=el('button','','Edit'),no=el('button','','Cancel');
- go.onclick=()=>setTimeout(close);copy.onclick=()=>navigator.clipboard.writeText(x.text).then(()=>{copy.textContent='Copied';setTimeout(close,700)},()=>copy.textContent='Could not copy');
- edit.onclick=()=>{o.remove();if(e.isConnected)e.edit(x.index+x.text.length)};no.onclick=close;
- o.onclick=k=>{if(k.target===o)close()};o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();close()}};
- box.append(el('div','what',x.text),go,copy,edit,no);o.append(box);document.body.append(o);box.focus({preventScroll:true})}
+// A menu at the bottom of the screen. acts: [text, what to do] or a ready element. Everything but `stay` closes it.
+function menu(title,acts,back){if($('linkmenu'))return;const o=el('div'),box=el('div','sheet'),close=()=>{o.remove();if(back&&back.isConnected)back.focus({preventScroll:true})};o.id='linkmenu';
+ box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',title);box.tabIndex=-1;box.append(el('div','what',title));
+ for(const a of [...acts,['Cancel',()=>{}]]){if(Array.isArray(a)){const b=el('button','',a[0]);b.onclick=()=>{if(a[2]==='stay'){a[1](b,close);return}close();a[1]()};box.append(b)}else{a.addEventListener('click',()=>setTimeout(close));box.append(a)}}
+ o.onclick=k=>{if(k.target===o)close()};o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();close()}};o.append(box);document.body.append(o);box.focus({preventScroll:true})}
+function ask(x,e,from){const card=e.closest('.card'),it=items[card&&card.dataset.id];
+ menu(x.text,[x.kind==='date'?[DO.date[1],()=>{if(it)toCalendar(it,x,from)}]:anchor(x,DO[x.kind][1]),
+  ['Copy',(b,close)=>navigator.clipboard.writeText(x.text).then(()=>{b.textContent='Copied';setTimeout(close,700)},()=>b.textContent='Could not copy'),'stay'],
+  ['Edit',()=>{if(e.isConnected)e.edit(x.index+x.text.length)}]],from)}
+// The person's own calendar app gets a file. Google and Outlook on the web are there for when a phone does not let the app open one.
+function toCalendar(it,x,from){const place=linksIn(it).find(l=>l.kind==='place')||linksIn(it).find(l=>l.kind==='find'),e={start:x.start,end:x.end,allDay:x.allDay,title:it.title,where:place?place.label:''};
+ const web=(t,href)=>anchor({kind:'web',href},t);
+ menu(it.title+' · '+x.label+(e.where?' · '+e.where:''),[['Open in my calendar app',()=>calendarFile(it.id,e)],web('Google Calendar',HeadspaceLinks.google(e)),web('Outlook.com',HeadspaceLinks.outlook(e))],from)}
+async function calendarFile(id,e){const f=new File([HeadspaceLinks.ics(e,id)],'event.ics',{type:'text/calendar'}),phone=/iPhone|iPad|Android/.test(navigator.userAgent);
+ if(phone&&navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(q){if(q.name==='AbortError')return}}
+ const a=el('a'),url=URL.createObjectURL(f);a.href=url;a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000)}
 const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 // Only what is typed under Add, or photos chosen for it, is sent to Claude. Never other notes.
 // keep: the photos are also saved, with the first note, or as a note of their own if Claude cannot sort them.
@@ -501,10 +521,7 @@ async function attach(id,files){undoBar(files.length>1?'Saving the photos…':'S
 function chooseFor(files){const n=files.length,many=n>1,acts=[];
  if(canKeep())acts.push([many?'Keep the photos':'Keep the photo',()=>keepNew(files)]);
  if(claudeKey()){if(canKeep())acts.push(['Keep, and let Claude sort',()=>sortIn('',files,true)]);acts.push(['Let Claude sort, do not keep',()=>sortIn('',files)])}
- const o=el('div'),box=el('div','sheet'),close=()=>o.remove();o.id='linkmenu';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','What to do with the photo');box.tabIndex=-1;
- box.append(el('div','what',(many?n+' photos.':'1 photo.')+(claudeKey()?' Nothing is sent to Claude unless you choose it.':'')));
- for(const [t,f] of [...acts,['Cancel',()=>{}]]){const b=el('button','',t);b.onclick=()=>{close();f()};box.append(b)}
- o.onclick=k=>{if(k.target===o)close()};o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();close()}};o.append(box);document.body.append(o);box.focus({preventScroll:true})}
+ menu((many?n+' photos.':'1 photo.')+(claudeKey()?' Nothing is sent to Claude unless you choose it.':''),acts)}
 // What is written under Add becomes the text of the note.
 async function keepNew(files){$('msg').textContent='Saving…';let list;try{list=await takeIn(files)}catch(e){$('msg').textContent=NOPHOTO;return}
  const l=$('dump').value.split('\n').map(x=>x.trim()).filter(Boolean),it=l.length?make(l[0],l.slice(1).join('\n'),false):make('Photo '+when(Date.now()),'',false);if(!l.length){it.at=0;it.steps=[]}
@@ -772,8 +789,9 @@ function mode(){const c=chosen(),dark=c?c==='dark':system.matches;document.body.
  for(const b of document.querySelectorAll('#looks button'))b.setAttribute('aria-pressed',b.dataset.theme===(c||''))}
 for(const b of document.querySelectorAll('#looks button'))b.onclick=()=>{try{if(b.dataset.theme)localStorage.setItem(KEYS.theme,b.dataset.theme);else localStorage.removeItem(KEYS.theme)}catch(e){}mode()};
 system.addEventListener('change',mode);
-const linkButtons=()=>document.querySelectorAll('#linkset button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.links===linkStyle));
-document.querySelectorAll('#linkset button').forEach(b=>b.onclick=()=>{linkStyle=b.dataset.links;try{localStorage.setItem(KEYS.links,linkStyle)}catch(e){}linkButtons();render()});linkButtons();
+const linkButtons=()=>document.querySelectorAll('#linkset button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.suggest?(b.dataset.suggest==='yes')===suggest:b.dataset.links===linkStyle));
+document.querySelectorAll('[data-suggest]').forEach(b=>b.onclick=()=>{suggest=b.dataset.suggest==='yes';try{localStorage.setItem(KEYS.suggest,suggest?'yes':'no')}catch(e){}linkButtons();render()});
+document.querySelectorAll('[data-links]').forEach(b=>b.onclick=()=>{linkStyle=b.dataset.links;try{localStorage.setItem(KEYS.links,linkStyle)}catch(e){}linkButtons();render()});linkButtons();
 // ---- Settings and About ----
 function page(id,open,focus){$(id).hidden=!open;document.body.style.overflow=$('settings').hidden?'':'hidden';if(open)$(id).scrollTop=0;$(focus).focus({preventScroll:true})}
 $('gear').onclick=()=>page('settings',true,'settingsTitle');$('settingsDone').onclick=()=>page('settings',false,'gear');
