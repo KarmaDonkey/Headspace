@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.13** (iPhone calendar), published 2026-12-31 after the user's yes.
+- **Live: v1.14** (looking up places), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,6 +50,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.14 (looking up places), published 2026-12-31.** Tested only with made-up answers. To check: a real search, what it costs, and selecting words on an iPhone.
 - **v1.13 (iPhone calendar), published 2026-12-31.** The user has to try it on their iPhone.
 - **v1.12 (maps and calendar), published 2026-12-31.** To check on
   a real iPhone: that the share sheet offers Calendar, and that Maps opens from the Home Screen app.
@@ -80,13 +81,12 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 13. v1.11 Photos on notes, for receipts and letters (see "Photos"). Left out: pasting pictures, PDFs, text search
 14. v1.12 Street addresses open in Maps, named places are found in Maps, dates and alarms go to the calendar (see
     "Maps and calendar"). v1.13: a new way to the iPhone calendar
-    - v1.14, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
+    - v1.14 Look up a place with Claude (see "Looking up places")
+    - v1.15 Timers and alarms from any text in a note (see "Alarms")
+    - v1.16, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
       list (the user's idea). Swipe right to put a note there, left archives as now; the archive is the step before
       deleting. A folded section above Archive, with a search box; alarms off; Move to list; no delete there.
-    - v1.15, design proposed 2026-12-31, not told to build yet: Look up a place with Claude. The person taps,
-      Claude searches the web, the person picks one of the candidates and then what to save (address, phone,
-      opening hours, website). Saved as a folded row in the note with source and date. The area is a **fixed
-      home town in Settings** (the user's choice), unless the note names another town. Nothing is searched before a tap.
+      Notes in Backspace never show there, nor in its search.
 15. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
     needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
     OpenAI and Gemini). Its storage and training terms are not checked yet.
@@ -181,6 +181,19 @@ Claude key.
   bound to a schema, fallback to another Claude model if the first declines.
 - Only the text under Add, or the photo (at most 2000 px), is sent. Never other notes.
 
+## Looking up places (v1.14)
+
+- With a Claude key, named places get "Look up" (and Maps beside it). Also from words selected in a note, and from Edit.
+  `links.js` also finds kinds of places, such as "ring vårdcentralen" or "Ersboda vårdcentral".
+- `findPlaces` in `ai.js`: Claude searches (at most 5) and opens pages (at most 4), and answers in a fixed form with up
+  to 6 places. It must leave out what it did not find. Sent: the name, its line and the area. Nothing is sent before a tap.
+- The person picks the place, then what to save. "Look for what is missing" searches once more for that place only.
+- Saved in the note as `places: [{ id, ts, q, name, address, phone, hours, web, src }]`, merged by id, newest `ts` wins.
+  `schema: 4`, so that older versions, which would drop them, leave the file alone until they are updated.
+- The area is the **home town**, `home: { ts, town }` in the personal file (never in the family file), so it is the same
+  on all the person's devices. A town on the same line goes first.
+- The cost shown is worked out from the tokens and searches with the prices in `ai.js` (`PRICE`); change them with the model.
+
 ## Maps and calendar (v1.12)
 
 - `links.js` finds street addresses (Swedish, English, Thai Soi), dates (Swedish and English month names, or
@@ -244,7 +257,9 @@ Claude key.
   choice is kept on the device. Not shown on collapsed notes. The label always starts with the real site.
 - Photos on notes: 📎, thumbnails, full screen with zoom, Share and Remove
 - Tap text to edit; Edit mode for structure
-- Press and hold a heading to reorder, or drag it to the bottom to hide it in "Backspace"
+- Press and hold a heading to reorder, or drag it to the bottom to hide it in "Backspace".
+  Backspace is for what the user does not want others to see, so it is discreet on purpose: never show its notes,
+  titles or number anywhere else
   (double-tap the bottom bar to get it back)
 - Swipe left to archive; permanent delete from the archive
 - Sort by creation date or manually; collapsible items with countdown on the header

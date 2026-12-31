@@ -46,6 +46,10 @@
   const WORD = "\\p{Lu}[\\p{L}\\d'’&.-]*[\\p{L}\\d]", CHAIN = "ICA|Coop|Willys|Hemköp|Lidl|IKEA|Ikea|Systembolaget|Apoteket|Biltema|Jula|Elgiganten|Bauhaus|Hornbach|Rusta|McDonald[’']s|Starbucks|7-Eleven";
   const NAMED = new RegExp("(?<=(?<![\\p{L}\\d])(?:på|till|från|vid|at|from) )(?!Christmas|Easter|New Year|Svt |SVT )(?:" + WORD + "(?: (?:(?:&|de|la|of) )?" + WORD + ")+|" + WORD + "['’]s|(?:" + CHAIN + ")(?![\\p{L}\\d]))", 'gu');
 
+  // A kind of place: "ring vårdcentralen", "från veterinären", "Ersboda vårdcentral", "Vårdcentralen Ålidhem".
+  const SERVICE = '(?:[Vv]årdcentral|[Tt]andläkare|[Vv]eterinär|[Dd]jursjukhus|[Dd]jurklinik|[Ss]jukhus|[Aa]potek|[Oo]ptiker|[Bb]ilverkstad|[Ff]risör|[Bb]ibliotek|[Åå]tervinningscentral)(?:en|et|n)?(?!\\p{L})';
+  const KIND = new RegExp('(?<![\\p{L}\\d])(?!(?:Ring|Ringa|Boka|Till|Från|Hos|Kontakta|Min|Mitt|En|Ett|Ny|Nytt|Byt|Byta) )\\p{Lu}[\\p{L}-]+s? ' + SERVICE + '|(?<!\\p{L})' + SERVICE + '(?: (?:i )?' + CITY + ')|(?<=(?<!\\p{L})(?:på|till|från|vid|hos|[Rr]ing|[Rr]inga|[Kk]ontakta) )' + SERVICE, 'gu');
+
   // ---- Dates ----
   const MONTHS = [['jan', 'januari', 'january'], ['feb', 'februari', 'february'], ['mar', 'mars', 'march'], ['apr', 'april'], ['maj', 'may'], ['jun', 'juni', 'june'], ['jul', 'juli', 'july'], ['aug', 'augusti', 'august'], ['sep', 'sept', 'september'], ['okt', 'oktober', 'oct', 'october'], ['nov', 'november'], ['dec', 'december']];
   const NAMES = MONTHS.flat().sort((a, b) => b.length - a.length).join('|');
@@ -92,6 +96,7 @@
       const n = m[0].replace(/\D/g, '').length; if (n < 7 || n > 15) continue;
       out.push({ kind: 'phone', text: m[0], index: m.index, href: 'tel:' + m[0].replace(/[^+\d]/g, ''), label: m[0] });
     }
+    for (const m of left.matchAll(KIND)) take(m[0], m.index, { kind: 'find', href: map(m[0]), label: m[0] });
     for (const m of left.matchAll(NAMED)) if (!/^x+$/i.test(m[0])) take(m[0], m.index, { kind: 'find', href: map(m[0]), label: m[0] });
     return out.sort((a, b) => a.index - b.index);
   }
@@ -111,5 +116,5 @@
   }
   const google = (e) => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: stamp(e.start, e.allDay) + '/' + stamp(e.end, e.allDay), ...(e.where && { location: e.where }) });
   const outlook = (e) => 'https://outlook.live.com/calendar/0/deeplink/compose?' + new URLSearchParams({ path: '/calendar/action/compose', rru: 'addevent', subject: e.title, startdt: dash(e.start, e.allDay), enddt: dash(e.end, e.allDay), ...(e.allDay && { allday: 'true' }), ...(e.where && { location: e.where }) });
-  globalThis.HeadspaceLinks = { find, unique, event, ics, google, outlook };
+  globalThis.HeadspaceLinks = { map, find, unique, event, ics, google, outlook };
 })();

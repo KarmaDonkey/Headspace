@@ -68,6 +68,19 @@
     return objects(v).filter((p) => goodId(p.id) && num(p.ts) > 0 && !seen.has(p.id) && seen.add(p.id)).map((p) => ({ id: p.id, ts: p.ts }));
   }
 
+  // Places that were looked up: { id, ts, q (what was searched for), name, address, phone, hours, web, src }.
+  const PLACE = { q: 100, name: 120, address: 200, phone: 40, hours: 600, web: 500, src: 500 };
+  function cleanPlaces(v) {
+    const seen = new Set();
+    return objects(v).filter((p) => goodId(p.id) && num(p.ts) > 0 && str(p.name).trim() && !seen.has(p.id) && seen.add(p.id)).map((p) => {
+      const o = { id: p.id, ts: p.ts };
+      for (const [k, n] of Object.entries(PLACE)) { const s = str(p[k]).trim().slice(0, n); if (s && (!/^(web|src)$/.test(k) || /^https?:\/\/[^\s"<>]+$/i.test(s))) o[k] = s; }
+      return o;
+    });
+  }
+  // Where the person lives, for looking up places: { ts, town }. An empty town when it was taken away.
+  const cleanHome = (v) => (v && typeof v === 'object' && num(v.ts) > 0 ? { ts: v.ts, town: str(v.town).trim().slice(0, 80) } : null);
+
   // A whole, safe item from saved or imported data. null when it cannot be one.
   function clean(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
@@ -89,6 +102,7 @@
       m: clocks(p.m, ['born', ...FIELDS]), gone: stamps(p.gone)
     };
     const photos = cleanPhotos(p.photos); if (photos.length) it.photos = photos;
+    const places = cleanPlaces(p.places); if (places.length) it.places = places;
     if (num(p.archived) > 0) it.archived = p.archived;
     if (p.hidden === true) it.hidden = true;
     if (p.collapsed === true) it.collapsed = true;
@@ -104,7 +118,7 @@
   const latestStep = (s) => Math.max(0, ...Object.values(s.m || {}));
   // Answering an alarm is not a change to the note, so it never brings back a deleted one.
   const latest = (it) => Math.max(it.created || 0, ...Object.entries(it.m || {}).filter(([k]) => k !== 'ack' && k !== 'ring').map(([, v]) => v), ...Object.values(it.gone || {}),
-    ...it.steps.map(latestStep), ...(it.log || []).map((e) => Math.max(e.ts || 0, e.u || 0)), ...(it.photos || []).map((p) => p.ts));
+    ...it.steps.map(latestStep), ...(it.log || []).map((e) => Math.max(e.ts || 0, e.u || 0)), ...(it.photos || []).map((p) => p.ts), ...(it.places || []).map((p) => p.ts));
 
   // Marks what changed since prev (the item as it was last saved).
   function stamp(prev, it, now) {
@@ -124,9 +138,11 @@
     const here = new Set([...it.steps, ...it.log].map((x) => x.id));
     for (const o of prev.steps) if (!here.has(o.id)) it.gone[o.id] = Math.max(now, latestStep(o) + 1);
     for (const o of prev.log || []) if (!here.has(o.id)) it.gone[o.id] = Math.max(now, (o.u || o.ts || 0) + 1);
-    const left = new Set((it.photos || []).map((p) => p.id));
-    for (const o of prev.photos || []) if (!left.has(o.id)) it.gone[o.id] = Math.max(now, o.ts + 1);
-    if (it.photos && !it.photos.length) delete it.photos;
+    for (const k of ['photos', 'places']) {
+      const left = new Set((it[k] || []).map((p) => p.id));
+      for (const o of prev[k] || []) if (!left.has(o.id)) it.gone[o.id] = Math.max(now, o.ts + 1);
+      if (it[k] && !it[k].length) delete it[k];
+    }
     return it;
   }
 
@@ -164,6 +180,8 @@
     out.log = union(a.log || [], b.log || [], mergeEntry).filter((e) => !(gone[e.id] >= (e.u || e.ts)));
     const photos = union(a.photos || [], b.photos || [], (x, y) => (x.ts >= y.ts ? x : y)).filter((p) => !(gone[p.id] >= p.ts));
     if (photos.length) out.photos = photos;
+    const places = union(a.places || [], b.places || [], (x, y) => (x.ts !== y.ts ? (x.ts > y.ts ? x : y) : text(x) >= text(y) ? x : y)).filter((p) => !(gone[p.id] >= p.ts));
+    if (places.length) out.places = places;
     out.m = join(a.m, b.m); out.gone = recent(gone, now);
     const by = [a.by, b.by].filter(Boolean).sort((x, y) => order(text(x), text(y)))[0];
     if (by) out.by = by;
@@ -177,6 +195,7 @@
     out.steps = it.steps.map((s) => ({ id: s.id, p: s.p, t: s.t, done: s.done, min: s.min, end: s.end, m: join(s.m) })).sort((x, y) => x.p - y.p || order(x.id, y.id));
     out.log = (it.log || []).map((e) => Object.assign({ id: e.id, ts: e.ts, text: e.text }, e.note && { note: true }, e.u && { u: e.u })).sort((x, y) => x.ts - y.ts || order(x.id, y.id));
     if ((it.photos || []).length) out.photos = it.photos.map((p) => ({ id: p.id, ts: p.ts })).sort((x, y) => x.ts - y.ts || order(x.id, y.id));
+    if ((it.places || []).length) out.places = cleanPlaces(it.places).sort((x, y) => order(x.id, y.id));
     out.m = join(it.m); out.gone = join(it.gone);
     if (family) { for (const f of VIEW) delete out.m[f]; if (it.by) out.by = { id: it.by.id, name: it.by.name }; }
     return out;
@@ -229,7 +248,7 @@
   function modified(it) {
     const own = Object.entries(it.m || {}).filter(([k]) => k !== 'born' && !VIEW.includes(k)).map(([, v]) => v);
     const log = (it.log || []).filter((e) => e.note || !/^(Hidden|Shown again)$/.test(e.text)).map((e) => Math.max(e.ts || 0, e.u || 0));
-    return Math.max(it.created || 0, ...own, ...Object.values(it.gone || {}), ...it.steps.map(latestStep), ...(it.photos || []).map((p) => p.ts), ...log);
+    return Math.max(it.created || 0, ...own, ...Object.values(it.gone || {}), ...it.steps.map(latestStep), ...(it.photos || []).map((p) => p.ts), ...(it.places || []).map((p) => p.ts), ...log);
   }
 
   // a and b: { items: {id: item}, deleted: {id: time} }. Returns new objects.
@@ -244,15 +263,18 @@
       items[id] = copy(plain(it));
       if (it.by) items[id].by = copy(it.by);
     }
-    return { items, deleted, views: mergeViews(a.views, b.views), family: newest(a.family, b.family, cleanRef), claude: newest(a.claude, b.claude, cleanClaude) };
+    return { items, deleted, views: mergeViews(a.views, b.views), family: newest(a.family, b.family, cleanRef), claude: newest(a.claude, b.claude, cleanClaude), home: newest(a.home, b.home, cleanHome) };
   }
 
   // Schema 2: the personal file of someone with a family folder, or a family file with a shared Claude key.
   // Schema 3: there are photos. An older app would drop them, so it must not touch the file.
+  // Schema 4: there are places that were looked up, for the same reason.
   function toFile(doc, kind = 'personal') {
     const fam = kind === 'family', ref = fam ? null : cleanRef(doc.family), claude = fam ? cleanClaude(doc.claude) : null;
     const out = { app: 'headspace', kind, schema: ref || claude ? 2 : 1, items: Object.keys(doc.items).sort().map((id) => plain(doc.items[id], fam)), deleted: join(doc.deleted) };
     if (out.items.some((it) => it.photos)) out.schema = 3;
+    if (out.items.some((it) => it.places)) out.schema = 4;
+    const home = fam ? null : cleanHome(doc.home); if (home) out.home = home;
     if (ref) { out.views = mergeViews(doc.views); out.family = ref; }
     if (claude) out.claude = claude;
     return out;
@@ -263,7 +285,7 @@
   function fromFile(data, kind = 'personal') {
     const fail = (code) => { const e = new Error(code); e.code = code; throw e; };
     if (!data || data.app !== 'headspace' || data.kind !== kind || !Array.isArray(data.items)) fail('bad_file');
-    if (![1, 2, 3].includes(data.schema)) fail('newer_file');
+    if (![1, 2, 3, 4].includes(data.schema)) fail('newer_file');
     const items = {}, views = {};
     for (const p of data.items) {
       const it = clean(p);
@@ -274,7 +296,7 @@
     const two = data.schema > 1, family = two && kind === 'personal' ? cleanRef(data.family) : null, claude = two && kind === 'family' ? cleanClaude(data.claude) : null;
     if (data.schema === 2 && !family && !claude) fail('bad_file');
     if (family && data.views && typeof data.views === 'object') for (const [id, v] of Object.entries(data.views)) if (goodId(id) && v && typeof v === 'object') views[id] = viewOf(v);
-    return { items, deleted: stamps(data.deleted), views, family, claude };
+    return { items, deleted: stamps(data.deleted), views, family, claude, home: kind === 'personal' ? cleanHome(data.home) : null };
   }
 
   // Puts back what this device knows about its own alarms (rang: nothing more to show).
@@ -304,5 +326,5 @@
     return it;
   }
 
-  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef, due, answered, modified, cleanClaude };
+  globalThis.HeadspaceSync = { clean, stamp, merge, mergeItem, toFile, fromFile, same, keepRang, latest, copy, hash, viewOf, look, cleanRef, cleanHome, due, answered, modified, cleanClaude };
 })();
