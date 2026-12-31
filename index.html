@@ -82,7 +82,7 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #sorter button{border:0;background:none;padding:0;min-height:32px;color:var(--dim);font-size:14px}#sorter button[aria-pressed=true]{color:var(--acc);font-weight:800}
 #list .card.moving{opacity:.75;box-shadow:0 4px 16px rgba(0,0,0,.3)}
 #list .card.swiping{transition:none;position:relative}.way{position:absolute;top:0;line-height:32px;padding:0 18px;color:var(--dim);font-weight:800;white-space:nowrap}.way.on{color:var(--acc)}.way.l{right:calc(100% + 18px)}.way.r{left:calc(100% + 18px)}
-#list #memSearch{width:100%}
+#list #memSearch{width:100%}#shelf{display:flex;justify-content:space-between}#list #shelf button{padding:0;color:var(--ink);font-weight:400}#list #open-memories{margin-left:auto}#list #archive,#list #memories>.card:first-child{margin-top:0}
 #sheet{position:relative}#sorter{position:absolute;top:0;right:18px}
 #sorter button{pointer-events:auto}
 #add>summary{width:fit-content;padding-right:24px!important}
@@ -230,9 +230,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="shopping.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.18';
+const APP_VERSION='1.19';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.19','31 Dec 2026',['Places you saved before: write about one again and tap 📍 to use its address, phone and opening hours, look it up again, or search for another one with the same name. It looks in the list, Archive and Memories.','Archive and Memories are on one row, and one is open at a time.']],
  ['1.18','31 Dec 2026',['Amounts in ordinary text are added up too: "Glass 50 kr, beer 10 kr" gets a row with 60 kr, also in notes. A tap puts the answer in the text.']],
  ['1.17','31 Dec 2026',['Memories: swipe a note to the right to keep it without having it in the list. You find it under Memories, above the archive, and can search there. Swiping left still archives.','The shopping list connects by itself when Shoppinglist is found on the device. + New shop writes in a shop that is not in the list.']],
  ['1.16','31 Dec 2026',['Sums: write "150 plus 75 plus 10" and tap the row to put the answer in the note. Amounts written as a list are added up when the note is about expenses.','Add to shopping list: a note with things to buy can put them on Gemensam in Shoppinglist. Connect it once: tap 🛒, or Settings, Shopping list.']],
@@ -286,21 +287,23 @@ function make(title,lines,note){const it={id:uid(),created:Date.now(),title,note
  if(note)it.note=lines;else{const l=lines.split('\n').map(s=>s.trim()).filter(Boolean);it.steps=(l.length?l:minutes(title)?[title]:[]).map(step); // a timer needs a step
  if(it.steps.length&&!l.length&&it.at)it.steps=[];l.forEach(s=>{if(!it.at)it.at=clock(s)})}return it}
 function add(){const l=$('dump').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!l.length)return;const it=make(l[0],l.slice(1).join('\n'),false);save(it);$('dump').value='';added([it.id],'Saved')}
-const drafts={},opened=new Set();let archiveOpen=false;
+const drafts={},opened=new Set();let shelf='',spots=null;
 const when=ts=>new Date(ts).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 const hm=ts=>new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 const soon=ts=>(new Date(ts).toDateString()===new Date().toDateString()?'':new Date(ts).toLocaleDateString('en-GB',ts-Date.now()<6*864e5?{weekday:'short'}:{day:'numeric',month:'short'})+' ')+hm(ts);
 function left(end){const s=Math.max(0,Math.round((end-Date.now())/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')}
-function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu')||a&&a.isContentEditable)return;const box=$('list'),focus=document.activeElement&&document.activeElement.dataset.draft;box.textContent='';
+function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu')||a&&a.isContentEditable)return;const box=$('list'),focus=document.activeElement&&document.activeElement.dataset.draft;box.textContent='';spots=null;
  const every=Object.values(items),all=every.filter(i=>!i.archived&&!i.hidden&&!i.kept).sort(compare);
  $('demo').style.display=ready&&!every.length?'block':'none';
  for(const it of all)cardOf(it,box);
- memories(every.filter(i=>i.kept&&!i.archived&&!i.hidden).sort((a,b)=>b.kept-a.kept),box);
- const old=every.filter(i=>i.archived).sort((a,b)=>b.archived-a.archived);
- if(old.length){const d=el('details','card');d.open=archiveOpen;d.ontoggle=()=>archiveOpen=d.open;d.append(el('summary','','Archive ('+old.length+')'));
+ // Archive to the left and Memories to the right, near the thumb. One is open at a time, under the row. What is in Backspace is in neither.
+ const mems=every.filter(i=>i.kept&&!i.archived&&!i.hidden).sort((a,b)=>b.kept-a.kept),old=every.filter(i=>i.archived&&!i.hidden).sort((a,b)=>b.archived-a.archived);
+ if(old.length||mems.length){const r=el('div','card'),tab=(id,name,n)=>{if(!n)return;const b=el('button','',(shelf===id?'▼ ':'▶\ufe0e ')+name+' ('+n+')');b.id='open-'+id;b.setAttribute('aria-expanded',shelf===id);b.onclick=()=>{shelf=shelf===id?'':id;render();const now=$('open-'+id);if(now)now.focus({preventScroll:true})};r.append(b)};r.id='shelf';tab('archive','Archive',old.length);tab('memories','Memories',mems.length);box.append(r)}
+ if(shelf==='memories')memories(mems,box);
+ if(old.length&&shelf==='archive'){const d=el('div','card');d.id='archive';
   for(const it of old){const w=el('div','step'),t=el('div');w.style.flexWrap='wrap';w.style.rowGap='0';t.style.flex='1 0 100%';t.append(el('b','',(it.shared?'👪 ':'')+it.title),itemHistory(it));
-   const b=el('button','','Restore');b.onclick=()=>{delete it.archived;save(it)};const mem=el('button','','🧠 Memories');mem.onclick=()=>keep(it.id);const del=el('button','x',it.shared?'Delete for everyone':'Delete permanently');let sure=false;del.onclick=()=>{if(!sure){sure=true;del.textContent='Tap again to delete'}else remove(it.id)};
+   const b=el('button','','Restore');b.onclick=()=>{delete it.archived;save(it)};const mem=el('button','','Memories');mem.onclick=()=>keep(it.id);const del=el('button','x',it.shared?'Delete for everyone':'Delete permanently');let sure=false;del.onclick=()=>{if(!sure){sure=true;del.textContent='Tap again to delete'}else remove(it.id)};
    const acts=el('div','row');acts.style.cssText='flex:1;justify-content:space-between;white-space:nowrap';for(const x of[b,mem,del])x.style.padding='0';acts.append(b,mem,del);w.append(t,acts);d.append(w)}
   box.append(d)}
  box.querySelectorAll('.editing textarea').forEach(grow);
@@ -320,6 +323,7 @@ function cardOf(it,box){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v),false,it.created));
   for(const x of rowsFor(it))c.append(linkRow(it,x));
   for(const r of [...(it.kept?[]:timeRows(it)),...sumRows(it),...shopRow(it)])c.append(r);
+  if(suggest)for(const g of savedIn(it))c.append(savedRow(it,g));
   for(const p of placesOf(it))c.append(spotRow(it,p));
   if(photosOf(it).length){const r=el('div','photos');photosOf(it).forEach((p,i)=>r.append(thumbOf(it,p,i)));c.append(r)}
   it.steps.forEach(s=>{const r=stepRow(it.id,s);
@@ -383,7 +387,7 @@ function editor(it){const d=editing[it.id],c=el('div','card editing'),line=(f,on
   sh.onclick=()=>{if(!confirm(it.shared?'Make this note private? It disappears for the others. You keep it.':'Share this note with the family? Everyone in the family folder can read and change it, also its notes and history.'))return;
    const was=it.shared;applyEdit(it.id,d);if(was)unshare(it.id);else share(it.id)};c.append(sh)}
  const acts=el('div','row'),ok=el('button','primary','Save changes'),no=el('button','','Cancel');
- ok.onclick=()=>{applyEdit(it.id,d)};no.onclick=()=>{delete editing[it.id];render()};const ar=el('button','','Archive');ar.onclick=()=>{delete editing[it.id];archive(it.id)};acts.append(ok,no,ar);const me=el('button','',it.kept?'Move to the list':'🧠 Move to Memories');me.onclick=()=>{applyEdit(it.id,d);it.kept?toList(it.id):keep(it.id)};c.append(me,acts);return c}
+ ok.onclick=()=>{applyEdit(it.id,d)};no.onclick=()=>{delete editing[it.id];render()};const ar=el('button','','Archive');ar.onclick=()=>{delete editing[it.id];archive(it.id)};acts.append(ok,no,ar);const me=el('button','',it.kept?'Move to the list':'Move to Memories');me.onclick=()=>{applyEdit(it.id,d);it.kept?toList(it.id):keep(it.id)};c.append(me,acts);return c}
 function applyEdit(id,d){delete editing[id];const it=items[id];if(!it){render();return}
  const title=d.title.trim()||it.title;if(title!==it.title){it.title=title}
  const steps=[];
@@ -429,12 +433,12 @@ function keep(id){const it=items[id];if(!it)return;const was={at:it.at,rang:it.r
  it.kept=Date.now();delete it.archived;it.at=0;it.rang=true;it.collapsed=true;it.steps.forEach(s=>s.end=0);save(it);
  undoBar('Moved to Memories'+(rings?'. Its alarm is off.':''),()=>{const it=items[id];if(!it)return;delete it.kept;for(const k in was)if(was[k]==null)delete it[k];else it[k]=was[k];for(const[q,end]of ends){const s=it.steps.find(s=>s.id===q);if(s&&!s.done)s.end=end}save(it)},6000)}
 function toList(id){const it=items[id];if(!it)return;const was=it.kept;delete it.kept;delete it.order;delete it.collapsed;save(it);undoBar('Moved to the list',()=>{const it=items[id];if(!it)return;it.kept=was;it.collapsed=true;save(it)},6000)}
-let memOpen=false,memFind='';
+let memFind='';
 const wordsIn=it=>[it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text),...placesOf(it).flatMap(p=>[p.name,p.address,p.phone])].join('\n').toLowerCase();
-function memories(list,box){if(!list.length)return;const w=el('div'),d=el('details','card'),f=el('input'),cards=el('div'),none=el('div','dim','Nothing found.');w.id='memories';f.id='memSearch';f.type='search';f.placeholder='Search in Memories';f.setAttribute('aria-label','Search in Memories');f.dataset.draft='memories';f.value=memFind;f.enterKeyHint='search';
- const show=()=>{const q=memFind.toLowerCase().split(/\s+/).filter(Boolean);let n=0;for(const c of cards.children){const it=items[c.dataset.id],hit=!!it&&(!!editing[it.id]||q.every(x=>wordsIn(it).includes(x)));c.hidden=!hit;if(hit)n++}none.hidden=!!n;cards.hidden=!d.open};
- f.oninput=()=>{memFind=f.value;show()};f.onkeydown=e=>{if(e.key==='Enter')f.blur()};d.open=memOpen;d.ontoggle=()=>{memOpen=d.open;show()};
- d.append(el('summary','','🧠 Memories ('+list.length+')'),f);for(const it of list)cardOf(it,cards);const foot=el('div');foot.append(none);d.append(foot);w.append(d,cards);box.append(w);show()}
+function memories(list,box){if(!list.length)return;const w=el('div'),d=el('div','card'),f=el('input'),cards=el('div'),none=el('div','dim','Nothing found.');w.id='memories';f.id='memSearch';f.type='search';f.placeholder='Search in Memories';f.setAttribute('aria-label','Search in Memories');f.dataset.draft='memories';f.value=memFind;f.enterKeyHint='search';
+ const show=()=>{const q=memFind.toLowerCase().split(/\s+/).filter(Boolean);let n=0;for(const c of cards.children){const it=items[c.dataset.id],hit=!!it&&(!!editing[it.id]||q.every(x=>wordsIn(it).includes(x)));c.hidden=!hit;if(hit)n++}none.hidden=!!n};
+ f.oninput=()=>{memFind=f.value;show()};f.onkeydown=e=>{if(e.key==='Enter')f.blur()};
+ d.append(f);for(const it of list)cardOf(it,cards);const foot=el('div');foot.append(none);d.append(foot);w.append(d,cards);box.append(w);show()}
 function archive(id){const it=items[id];if(!it)return;delete it.kept;it.archived=Date.now();it.rang=true;it.steps.forEach(s=>s.end=0);save(it)}
 // A short message with Undo at the top of the screen.
 function undoBar(text,undo,ms){const old=$('undobar');if(old)old.remove();const o=el('div'),b=el('button','','Undo');o.id='undobar';o.setAttribute('role','status');
@@ -447,7 +451,7 @@ function gestures(h,c,id){h.onpointerdown=e=>{if(dragging||e.button>0||e.target.
  const x=e.clientX,y=e.clientY,pid=e.pointerId;let mode='',dx=0,ways=[];
  const timer=setTimeout(()=>{mode='drag';dragging=true;if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();c.classList.add('moving');getSelection().removeAllRanges();startCarpet();grab=y-c.getBoundingClientRect().top;if(navigator.vibrate)navigator.vibrate(20)},400);let grab=0,shift=0,over=false;
  const move=m=>{if(m.pointerId!==pid)return;dx=m.clientX-x;const dy=m.clientY-y;
-  if(!mode){if(Math.hypot(dx,dy)<10)return;clearTimeout(timer);if(Math.abs(dx)>Math.abs(dy)){mode='swipe';dragging=true;c.classList.add('swiping');const it=items[id];ways=[el('span','way l',it&&it.kept?'Move to the list':'🧠 Memories'),el('span','way r','Archive')];h.append(...ways)}else return done()}
+  if(!mode){if(Math.hypot(dx,dy)<10)return;clearTimeout(timer);if(Math.abs(dx)>Math.abs(dy)){mode='swipe';dragging=true;c.classList.add('swiping');const it=items[id];ways=[el('span','way l',it&&it.kept?'Move to the list':'Memories'),el('span','way r','Archive')];h.append(...ways)}else return done()}
   if(mode==='swipe'){c.style.transform='translateX('+dx+'px)';ways[0].classList.toggle('on',dx>c.offsetWidth*.35);ways[1].classList.toggle('on',-dx>c.offsetWidth*.35)}
   else{const box=c.parentNode,all=[...box.children].filter(o=>o.dataset.id),at=all.indexOf(c),mid=o=>{const r=o.getBoundingClientRect();return r.top+r.height/2};
    over=m.clientY>=$('carpet').getBoundingClientRect().top-8;$('carpet').classList.toggle('over',over);
@@ -480,7 +484,7 @@ function place(){const v=window.visualViewport,push=v&&Math.abs(v.scale-1)<.01?v
 function measure(){const probe=$('probe');if(!window.IntersectionObserver||typing())return;new IntersectionObserver((e,o)=>{const r=e[0].intersectionRect;if(r.height>200){visible=r.bottom;place()}o.disconnect()}).observe(probe)}
 function startCarpet(){measure();$('carpet').classList.add('on')}
 function under(){let o=$('under');if(!o){o=el('div');o.id='under';o.setAttribute('role','dialog');o.setAttribute('aria-label','Hidden items');document.body.append(o)}o.textContent='';
- const hidden=Object.values(items).filter(i=>i.hidden&&!i.archived);o.append(el('h2','','Backspace'));
+ const hidden=Object.values(items).filter(i=>i.hidden);o.append(el('h2','','Backspace'));
  if(!hidden.length)o.append(el('p','dim','Nothing here.'));
  for(const it of hidden){const r=el('div','hid'),b=el('button','','Pull out');b.onclick=()=>{delete it.hidden;save(it);under()};r.append(el('span','',(it.shared?'👪 ':'')+it.title),b);o.append(r)}
  const done=el('button','','Done');done.onclick=()=>o.remove();o.append(done)}
@@ -495,13 +499,13 @@ const findIn=(text,since)=>HeadspaceLinks.find(text,since).filter(x=>x.kind==='d
 const lineAt=(text,x)=>text.slice(text.lastIndexOf('\n',x.index)+1).split('\n')[0].trim();
 const linksIn=it=>{const text=[it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n');return HeadspaceLinks.unique(findIn(text,it.created)).map(x=>Object.assign(x,{line:lineAt(text,x)}))};
 // The alarm is also something for the calendar, unless the same time is already in the text.
-function rowsFor(it){const all=linksIn(it),rows=linkStyle?[]:all.filter(x=>x.kind!=='find'||!known(it,x.text));if(suggest&&it.at>Date.now()){const x=HeadspaceLinks.event(it.at,false);if(!all.some(y=>y.href===x.href))rows.push(x)}
+function rowsFor(it){const all=linksIn(it),rows=linkStyle?[]:all.filter(x=>x.kind!=='find'||!known(it,x.text)&&!(suggest&&savedIn(it).some(g=>g.key.includes(HeadspaceLinks.plain(x.text))||HeadspaceLinks.plain(x.text).includes(g.key))));if(suggest&&it.at>Date.now()){const x=HeadspaceLinks.event(it.at,false);if(!all.some(y=>y.href===x.href))rows.push(x)}
  const kinds=['web','mail','phone','place','find','date'];return rows.sort((a,b)=>kinds.indexOf(a.kind)-kinds.indexOf(b.kind))}
 function anchor(x,text){const a=el('a','call',text);a.href=x.href;if(['web','place','find'].includes(x.kind)){a.target='_blank';a.rel='noopener noreferrer'}return a}
 function copyTo(k,text){navigator.clipboard.writeText(text).then(()=>k.textContent='Copied',()=>k.textContent=text)}
 function linkRow(it,x){const r=el('div','step'),s=el('span'),k=el('button','','Copy');
  if(x.kind==='date'){const b=el('button','asLink',DO.date[0]+x.label);b.onclick=()=>toCalendar(it,x,b);r.append(b);return r}
- if(x.kind==='find'&&claudeKey()){const b=el('button','asLink','🔎 Look up: '+x.label);b.onclick=()=>lookUp(it.id,{name:x.text,line:x.line});r.append(b,anchor(x,'Maps'));return r}
+ if(x.kind==='find'&&claudeKey()){const b=el('button','asLink','🔎 Look up: '+x.label);b.onclick=()=>before(it,x);r.append(b,anchor(x,'Maps'));return r}
  s.append(anchor(x,DO[x.kind][0]+x.label));k.onclick=()=>copyTo(k,x.text);r.append(s,k);return r}
 // Links in the text: a tap on one asks what to do, a tap beside it edits.
 function decorate(e,text,since){e.textContent='';let at=0;for(const x of findIn(text,since)){const a=el('span','link',x.text);a.tabIndex=0;a.setAttribute('role','button');
@@ -654,10 +658,45 @@ function spotRow(it,p){const d=el('details','spot');d.open=opened.has(p.id);d.on
  if(p.address)line(anchor({kind:'place',href:HeadspaceLinks.map(p.name+', '+p.address)},'🗺️ '+p.address));
  if(p.phone)line(anchor({kind:'phone',href:'tel:'+p.phone.replace(/\(0\)/g,'').replace(/[^+\d]/g,'')},'📞 '+p.phone));if(p.hours)line('🕒 '+p.hours);
  if(p.web)line(anchor({kind:'web',href:p.web},'🌐 '+host(p.web)));
- d.append(el('div','line dim',(p.src?'From '+host(p.src)+', ':'')+new Date(p.ts).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})));
+ d.append(el('div','line dim',(p.src?'From '+host(p.src)+', ':'')+foundOn(p)));
  const acts=el('div','acts');if(claudeKey()){const up=el('button','','Update');up.onclick=()=>lookUp(it.id,{name:p.name,near:p.address||town(),exact:true,update:p.id,base:{name:p.name}});acts.append(up)}
  const no=el('button','','Remove');no.onclick=()=>{const was=placesOf(it);it.places=was.filter(x=>x.id!==p.id);save(it);undoBar('Removed '+p.name,()=>{const now=items[it.id];if(!now)return;now.places=[...placesOf(now),{...p,ts:Date.now()+1}];save(now)},6000)};acts.append(no);d.append(acts);return d}
 const host=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
+// ---- Places saved before, in any note that is not in Backspace: the list, Archive and Memories. Nothing is sent. ----
+const foundOn=p=>new Date(p.at||p.ts).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}),where=it=>it.archived?'Archive':it.kept?'Memories':'the list';
+const written=it=>[it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note&&!e.text.startsWith(CART)).map(e=>e.text)].join('\n').split('\n').filter(l=>l.trim());
+const others=it=>Object.values(items).filter(o=>o.id!==it.id&&!o.hidden);
+// The same place saved in more than one note counts once, with the newest details.
+function savedSpots(){if(spots)return spots;const all=Object.values(items).filter(o=>!o.hidden).flatMap(o=>placesOf(o).map(p=>({it:o,p}))).sort((a,b)=>(b.p.at||b.p.ts)-(a.p.at||a.p.ts));return spots=all}
+// What is written in the note that is, or looks like, a place saved in another note: [{ key, text, line, sure, hits }]
+function savedIn(it){const N=HeadspaceLinks,all=savedSpots().filter(s=>s.it.id!==it.id);if(!all.length)return[];const lines=written(it),finds=linksIn(it).filter(x=>x.kind==='find'),groups=new Map(),seen=new Set();
+ for(const s of all){const same=N.plain(s.p.name)+'|'+N.plain(s.p.address);if(seen.has(same))continue;let best=null;
+  const look=(text,line,short)=>{for(const n of[s.p.name,s.p.q]){const m=n&&N.named(text,n,short);if(m&&(!best||m.sure&&!best.sure||m.sure===best.sure&&m.text.length>best.text.length))best={...m,line}}};
+  for(const l of lines)look(l,l);for(const x of finds)look(x.text,x.line,true);if(!best)continue;seen.add(same);
+  const key=N.plain(best.text),g=groups.get(key)||{key,text:best.text,line:best.line,sure:false,hits:[]};g.sure=g.sure||best.sure;g.hits.push(s);groups.set(key,g)}
+ const own=g=>placesOf(it).some(p=>[p.q,p.name].some(n=>n&&(N.plain(n)===g.key||N.named(g.text,n,true))));
+ return[...groups.values()].filter(g=>!own(g)&&![...groups.values()].some(o=>o!==g&&o.key.includes(g.key))).slice(0,3)}
+function savedRow(it,g){const r=el('div','step'),one=g.hits.length===1,b=el('button','asLink','📍 '+(g.sure?g.text+': use saved details':one?'Did you mean '+g.hits[0].p.name+'?':g.text+': saved before?'));
+ b.onclick=()=>one?useSpot(it.id,g,g.hits[0]):whichSpot(it.id,g);r.append(b);return r}
+const twoLines=()=>document.querySelectorAll('#linkmenu button').forEach(b=>{if(b.querySelector('small'))b.className='two'});
+const another=(id,g)=>claudeKey()?[['Search for another one',()=>lookUp(id,{name:g.text,line:g.line})]]:[];
+function whichSpot(id,g){menu('Which one do you mean?',[...g.hits.map(s=>[two(s.p.name,s.p.address||s.p.phone||foundOn(s.p)),()=>useSpot(id,g,s)]),...another(id,g)]);twoLines()}
+function useSpot(id,g,s){const w=sheet(g.sure?'Saved before':'Did you mean this one?');if(!w)return;const p=s.p,base={name:p.name,source:p.src};for(const [k,icon] of PARTS)if(p[k])base[k]=p[k];
+ w.box.append(el('b','',p.name));for(const [k,icon] of PARTS)if(p[k]){const l=el('div','',icon+p[k]);l.style.cssText='white-space:pre-line;overflow-wrap:anywhere;line-height:26px';w.box.append(l)}
+ w.box.append(el('div','what','From “'+s.it.title+'” in '+where(s.it)+', '+foundOn(p)+'.'+(p.hours?' Opening hours may have changed.':'')));
+ w.button('Use these',()=>{w.close();const it=items[id];if(!it)return;const o={...p,id:uid()+Math.random().toString(36).slice(2,8),ts:Date.now(),at:p.at||p.ts,q:g.text};it.places=[...placesOf(it),o];opened.add(o.id);save(it);
+  undoBar('Saved '+p.name,()=>{const it=items[id];if(!it)return;it.places=placesOf(it).filter(x=>x.id!==o.id);save(it)},6000)});
+ if(claudeKey())w.button('Look up again',()=>{w.close();lookUp(id,{name:p.name,near:p.address||town(),exact:true,base,first:g.text,line:g.line})});
+ for(const [t,f] of another(id,g))w.button(t,()=>{w.close();f()});
+ w.button('Open the note',()=>{w.close();peek(s.it.id,()=>useSpot(id,g,s))});
+ if(g.hits.length>1)w.button('Back',()=>{w.close();whichSpot(id,g)});w.button('Cancel',w.close)}
+// Another note, only to read.
+function peek(id,back){const it=items[id];if(!it||it.hidden)return;const s=sheet(it.title);if(!s)return;const add=(t,cls)=>{const d=el('div',cls||'',t);d.style.cssText='white-space:pre-line;overflow-wrap:anywhere;line-height:26px';s.box.append(d)};
+ add('In '+where(it)+', created '+when(it.created),'what');if(it.note)add(it.note);for(const q of it.steps)add((q.done?'☑ ':'☐ ')+q.t);for(const e of(it.log||[]).filter(e=>e.note)){add(when(e.ts),'what');add(e.text)}
+ if(back)s.button('Back',()=>{s.close();back()});s.button('Close',s.close)}
+// Look up: when other notes mention the name, but have no details, they can be read first.
+function before(it,x){const go=()=>lookUp(it.id,{name:x.text,line:x.line}),in_=others(it).filter(o=>written(o).some(l=>{const m=HeadspaceLinks.named(l,x.text);return m&&m.sure})).sort((a,b)=>b.created-a.created).slice(0,4);
+ if(!in_.length){go();return}menu(x.text+' is in '+(in_.length>1?'other notes':'another note')+', without saved details.',[['Look up on the web',go],...in_.map(o=>[two('Read “'+o.title+'”','In '+where(o)+', '+when(o.created)),()=>peek(o.id,()=>before(it,x))])]);twoLines()}
 // Words selected in a note can be looked up too, for names that the app does not notice.
 let pickTimer=0;document.addEventListener('selectionchange',()=>{clearTimeout(pickTimer);pickTimer=setTimeout(()=>{const old=$('pickbar'),g=getSelection(),t=g.isCollapsed?'':g.toString().trim(),n=g.anchorNode,e=n&&(n.nodeType===1?n:n.parentElement),live=e&&e.closest('.live'),card=live&&live.closest('.card[data-id]');if(old)old.remove();
  if(!card||!live.contains(g.focusNode)||t.length<2||t.length>80||t.includes('\n')||!claudeKey()||$('linkmenu'))return;const id=card.dataset.id,line=live.textContent.split('\n').find(x=>x.includes(t))||'',b=el('button','','🔎 Look up '+t);b.id='pickbar';

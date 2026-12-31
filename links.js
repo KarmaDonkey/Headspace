@@ -103,6 +103,29 @@
   // Every address once, in the order they stand.
   const unique = (list) => list.filter((x, i) => list.findIndex((y) => y.href === x.href) === i);
 
+  // ---- Names that were written before ----
+  // Kenny's, Kennys and Kenny are the same word. Kenneth is only close.
+  const words = (t) => [...String(t || '').matchAll(/[\p{L}\p{N}]+(?:['’´`]\p{L}+)*/gu)].map((m) => { const w = m[0].replace(/['’´`]/g, '').toLowerCase(); return { w: w.length > 3 ? w.replace(/s$/, '') : w, at: m.index, end: m.index + m[0].length, big: /^[\p{Lu}\p{N}]/u.test(m[0]) }; });
+  function apart(a, b) { // letters to change, at most 2
+    if (Math.abs(a.length - b.length) > 1) return 2;
+    let i = 0; while (i < a.length && a[i] === b[i]) i++;
+    const x = a.slice(i), y = b.slice(i); return x === y ? 0 : x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) ? 1 : 2;
+  }
+  const close = (a, b) => (a === b ? 2 : a.length > 3 && b.length > 3 && a.length + b.length > 8 && (apart(a, b) < 2 || a.length > 4 && b.length > 4 && a.slice(0, 4) === b.slice(0, 4)) ? 1 : 0);
+  // Where name stands in text: { text, index, sure } or null. Not sure: at least one word is the same, and the others are close.
+  // short: the text is only a name, so the first word of the name is enough ("Kennys").
+  function named(text, name, short) {
+    const t = words(text), n = words(name); let best = null; if (!n.length || !t.length) return null;
+    for (let i = 0; i + n.length <= t.length; i++) {
+      const hits = n.map((x, k) => close(t[i + k].w, x.w)), sure = hits.every((h) => h === 2);
+      if (n.length === 1 ? !sure || !(t[i].big || short) || n[0].w.length < 3 : !sure && (hits.includes(0) || !hits.includes(2))) continue;
+      const x = { text: text.slice(t[i].at, t[i + n.length - 1].end), index: t[i].at, sure }; if (!best || sure && !best.sure) best = x;
+    }
+    if (!best && short && t.length === 1 && n.length > 1 && t[0].w.length > 3 && t[0].w === n[0].w) best = { text, index: 0, sure: false };
+    return best;
+  }
+  const plain = (t) => words(t).map((x) => x.w).join(' ');
+
   // ---- Calendar ----
   const stamp = (ms, allDay) => { const d = new Date(ms), day = d.getFullYear() + two(d.getMonth() + 1) + two(d.getDate()); return allDay ? day : day + 'T' + two(d.getHours()) + two(d.getMinutes()) + '00'; };
   const dash = (ms, allDay) => { const s = stamp(ms, allDay); return s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8) + (allDay ? '' : 'T' + s.slice(9, 11) + ':' + s.slice(11, 13) + ':00'); };
@@ -116,5 +139,5 @@
   }
   const google = (e) => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: stamp(e.start, e.allDay) + '/' + stamp(e.end, e.allDay), ...(e.where && { location: e.where }) });
   const outlook = (e) => 'https://outlook.live.com/calendar/0/deeplink/compose?' + new URLSearchParams({ path: '/calendar/action/compose', rru: 'addevent', subject: e.title, startdt: dash(e.start, e.allDay), enddt: dash(e.end, e.allDay), ...(e.allDay && { allday: 'true' }), ...(e.where && { location: e.where }) });
-  globalThis.HeadspaceLinks = { map, find, unique, event, ics, google, outlook };
+  globalThis.HeadspaceLinks = { map, find, unique, named, plain, event, ics, google, outlook };
 })();

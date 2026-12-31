@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.18** (sums of amounts in ordinary text), published 2026-12-31 after the user's yes.
+- **Live: v1.19** (places saved before; Archive and Memories on one row), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,6 +50,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.19 (places saved before, one row for Archive and Memories), published 2026-12-31.** The user's ideas.
 - **v1.18 (sums in ordinary text), published 2026-12-31.** The user saw on their iPhone that these were missed, and that
   a thing added to a new shop worked.
 - **v1.17 (Memories, the shopping list connects by itself, + New shop), published 2026-12-31.** To check on a real iPhone: swiping right.
@@ -199,6 +200,16 @@ Claude key.
   on all the person's devices. A town on the same line goes first.
 - The cost shown is worked out from the tokens and searches with the prices in `ai.js` (`PRICE`); change them with the model.
 
+### Places saved before (v1.19)
+
+- When a note names a place that another note has saved, a row 📍 offers its details (`savedIn`, and `named` in `links.js`).
+  Kennys, Kenny's and Kenny are the same word; Kenneth is only close, so then the row asks "Did you mean". Nothing is
+  sent, and nothing is chosen for the person: Use these, Look up again, Search for another one, Open the note.
+- It looks in the list, Archive and Memories, never in Backspace. A note that is deleted takes its places with it.
+- `at` on a place: when the details were found, if they were copied from another note (`ts` is when it was saved here).
+- A name that other notes only mention: Look up first offers to read those notes, before a search that costs.
+- A note in Backspace that someone else archives stays in Backspace, and does not show in Archive.
+
 ## Maps and calendar (v1.12)
 
 - `links.js` finds street addresses (Swedish, English, Thai Soi), dates (Swedish and English month names, or
@@ -260,7 +271,8 @@ Claude key.
   archive is the step before deleting, so there is no delete in Memories.
 - `kept` on the note (a time). Archiving clears it, and an archived note can be moved to Memories. A note moved there loses its
   alarm and running timers, and nothing in it rings or offers a timer. Undo puts everything back.
-- A folded section above Archive, newest first, with a search in titles, texts, steps, notes and places. The cards work
+- Archive (left) and Memories (right, near the thumb) are on one row, without icons; one is open at a time (v1.19).
+  Newest first, with a search in titles, texts, steps, notes and places. The cards work
   as in the list. A shared note is moved for the whole family.
 - Notes in Backspace never show there, nor in its search or number.
 - Files with kept notes have schema 5, so an older app does not touch them.

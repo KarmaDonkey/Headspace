@@ -73,7 +73,7 @@
   function cleanPlaces(v) {
     const seen = new Set();
     return objects(v).filter((p) => goodId(p.id) && num(p.ts) > 0 && str(p.name).trim() && !seen.has(p.id) && seen.add(p.id)).map((p) => {
-      const o = { id: p.id, ts: p.ts };
+      const o = { id: p.id, ts: p.ts }; if (num(p.at) > 0) o.at = p.at; // at: when the details were found, if they came from another note
       for (const [k, n] of Object.entries(PLACE)) { const s = str(p[k]).trim().slice(0, n); if (s && (!/^(web|src)$/.test(k) || /^https?:\/\/[^\s"<>]+$/i.test(s))) o[k] = s; }
       return o;
     });
