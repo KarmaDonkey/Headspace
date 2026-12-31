@@ -1,6 +1,6 @@
 // Raise together with APP_VERSION in index.html on every change.
 const PREFIX = 'headspace-';
-const CACHE_NAME = PREFIX + 'v1.15';
+const CACHE_NAME = PREFIX + 'v1.16';
 const APP_SHELL = [
   './',
   './index.html',
@@ -8,6 +8,8 @@ const APP_SHELL = [
   './sync.js',
   './links.js',
   './photos.js',
+  './sums.js',
+  './shopping.js',
   './onedrive.js',
   './ai.js',
   './icons/icon-32.png',
