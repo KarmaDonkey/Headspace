@@ -81,7 +81,8 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #sorter{display:flex;justify-content:flex-end;gap:20px;height:32px;align-items:center}
 #sorter button{border:0;background:none;padding:0;min-height:32px;color:var(--dim);font-size:14px}#sorter button[aria-pressed=true]{color:var(--acc);font-weight:800}
 #list .card.moving{opacity:.75;box-shadow:0 4px 16px rgba(0,0,0,.3)}
-#list .card.swiping{transition:none}
+#list .card.swiping{transition:none;position:relative}.way{position:absolute;top:0;line-height:32px;padding:0 18px;color:var(--dim);font-weight:800;white-space:nowrap}.way.on{color:var(--acc)}.way.l{right:calc(100% + 18px)}.way.r{left:calc(100% + 18px)}
+#list #memSearch{width:100%}
 #sheet{position:relative}#sorter{position:absolute;top:0;right:18px}
 #sorter button{pointer-events:auto}
 #add>summary{width:fit-content;padding-right:24px!important}
@@ -120,7 +121,7 @@ a.call{overflow-wrap:anywhere}a.call.wait{pointer-events:none;opacity:.6}#list .
 #linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
 #linkmenu.form{justify-content:flex-start}#linkmenu.form .sheet{border-radius:0 0 16px 16px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
 #linkmenu label{display:block;color:var(--dim);font-size:13px;padding-top:8px}#linkmenu label.pick{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:16px;line-height:24px;padding:12px 0;border-top:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere}#linkmenu .pick input{width:20px;height:20px;margin:2px 0;flex:none}
-#linkmenu select{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}#linkmenu .pick.off{opacity:.5}
+#linkmenu [hidden]{display:none!important}#linkmenu select{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}#linkmenu .pick.off{opacity:.5}
 #linkmenu input:not([type=checkbox]){width:100%;font-size:16px;min-height:44px}#linkmenu button small{display:block;font-weight:400;font-size:13px;color:var(--dim);line-height:18px}#linkmenu button.two{line-height:22px;padding:10px 0}
 #list .card .spot summary{line-height:32px;font-weight:700}#list .card .spot .line{line-height:32px;white-space:pre-line;overflow-wrap:anywhere}#list .card .spot .acts{display:flex;gap:24px;height:32px;margin:0}#list .card .spot .acts button{height:32px;min-height:32px;margin:0;padding:0;line-height:32px}
 #pickbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:8;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:12px 18px;border:0;border-radius:14px;background:#353241;color:#cbb8ff;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.3)}
@@ -229,9 +230,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="shopping.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.16';
+const APP_VERSION='1.17';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.17','31 Dec 2026',['Memories: swipe a note to the right to keep it without having it in the list. You find it under Memories, above the archive, and can search there. Swiping left still archives.','The shopping list connects by itself when Shoppinglist is found on the device. + New shop writes in a shop that is not in the list.']],
  ['1.16','31 Dec 2026',['Sums: write "150 plus 75 plus 10" and tap the row to put the answer in the note. Amounts written as a list are added up when the note is about expenses.','Add to shopping list: a note with things to buy can put them on Gemensam in Shoppinglist. Connect it once: tap 🛒, or Settings, Shopping list.']],
  ['1.15','31 Dec 2026',['Timers and alarms from what you write in an old note too: "sleep for 10 min" or "at 14:30" in the title, the text or a note gets a row to tap. Nothing is set until you tap it.']],
  ['1.14','31 Dec 2026',['Look up a place with Claude: tap 🔎 Look up on a place you wrote about, choose the right one, and choose what to save: address, phone, opening hours and web page.','Settings, Claude: write your home town once, so Claude knows where to look.','Missed a name? Tap the text, select the words and tap Look up. Or tap ⋯ and Look up a place.']],
@@ -251,7 +253,7 @@ const VERSIONS=[
  ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',home:'headspace.home.v1',shop:'headspace.shop.v1',shopStore:'headspace.ui.shopStore.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',suggest:'headspace.ui.suggest.v1',events:'headspace.events.v1',home:'headspace.home.v1',shop:'headspace.shop.v1',shopStore:'headspace.ui.shopStore.v1',shopSeen:'headspace.shopSeen.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
@@ -290,9 +292,20 @@ const hm=ts=>new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-d
 const soon=ts=>(new Date(ts).toDateString()===new Date().toDateString()?'':new Date(ts).toLocaleDateString('en-GB',ts-Date.now()<6*864e5?{weekday:'short'}:{day:'numeric',month:'short'})+' ')+hm(ts);
 function left(end){const s=Math.max(0,Math.round((end-Date.now())/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')}
 function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu')||a&&a.isContentEditable)return;const box=$('list'),focus=document.activeElement&&document.activeElement.dataset.draft;box.textContent='';
- const every=Object.values(items),all=every.filter(i=>!i.archived&&!i.hidden).sort(compare);
+ const every=Object.values(items),all=every.filter(i=>!i.archived&&!i.hidden&&!i.kept).sort(compare);
  $('demo').style.display=ready&&!every.length?'block':'none';
- for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v),it.collapsed,it.created));
+ for(const it of all)cardOf(it,box);
+ memories(every.filter(i=>i.kept&&!i.archived&&!i.hidden).sort((a,b)=>b.kept-a.kept),box);
+ const old=every.filter(i=>i.archived).sort((a,b)=>b.archived-a.archived);
+ if(old.length){const d=el('details','card');d.open=archiveOpen;d.ontoggle=()=>archiveOpen=d.open;d.append(el('summary','','Archive ('+old.length+')'));
+  for(const it of old){const w=el('div','step'),t=el('div');w.style.flexWrap='wrap';w.style.rowGap='0';t.style.flex='1 0 100%';t.append(el('b','',(it.shared?'👪 ':'')+it.title),itemHistory(it));
+   const b=el('button','','Restore');b.onclick=()=>{delete it.archived;save(it)};const mem=el('button','','🧠 Memories');mem.onclick=()=>keep(it.id);const del=el('button','x',it.shared?'Delete for everyone':'Delete permanently');let sure=false;del.onclick=()=>{if(!sure){sure=true;del.textContent='Tap again to delete'}else remove(it.id)};
+   const acts=el('div','row');acts.style.cssText='flex:1;justify-content:space-between;white-space:nowrap';for(const x of[b,mem,del])x.style.padding='0';acts.append(b,mem,del);w.append(t,acts);d.append(w)}
+  box.append(d)}
+ box.querySelectorAll('.editing textarea').forEach(grow);
+ if(focus){const f=box.querySelector('[data-draft="'+focus+'"]');if(f)f.focus()}}
+// One note as a card, put last in box.
+function cardOf(it,box){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);return}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v),it.collapsed,it.created));
   if(it.at)h.append(el('span','time','⏰ '+soon(it.at)));
   if(it.collapsed&&photosOf(it).length){const f=el('span','time','📎 '+photosOf(it).length);f.setAttribute('role','img');f.setAttribute('aria-label',photosOf(it).length+' photos');h.append(f)}
   if(it.shared){const f=el('span','','👪');f.setAttribute('role','img');f.setAttribute('aria-label','Shared with the family');h.append(f)}
@@ -300,16 +313,16 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
   fold.onclick=()=>{it.collapsed=!it.collapsed;save(it)};h.append(fold);
   if(it.collapsed){c.classList.add('folded');
    const running=it.steps.filter(q=>q.end&&!q.done).sort((p,q)=>p.end-q.end),next=running.find(q=>q.end>Date.now())||running[0];
-   if(next){const t=el('span','time','⏳ '),v=el('span','',next.end>Date.now()?left(next.end):'Done!');v.dataset.end=next.end;t.append(v);h.insertBefore(t,fold)}c.append(h);if(!it.ring){const q=ringRow(it);if(q)c.append(q)}box.append(c);continue}
+   if(next){const t=el('span','time','⏳ '),v=el('span','',next.end>Date.now()?left(next.end):'Done!');v.dataset.end=next.end;t.append(v);h.insertBefore(t,fold)}c.append(h);if(!it.ring){const q=ringRow(it);if(q)c.append(q)}box.append(c);return}
   c.append(h,el('div','dim','Created '+when(it.created)+(it.shared?' · Shared'+(it.by&&it.by.name?' by '+it.by.name:''):'')));
   const bell=ringRow(it);if(bell)c.append(bell);
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v),false,it.created));
   for(const x of rowsFor(it))c.append(linkRow(it,x));
-  for(const r of [...timeRows(it),...sumRows(it),...shopRow(it)])c.append(r);
+  for(const r of [...(it.kept?[]:timeRows(it)),...sumRows(it),...shopRow(it)])c.append(r);
   for(const p of placesOf(it))c.append(spotRow(it,p));
   if(photosOf(it).length){const r=el('div','photos');photosOf(it).forEach((p,i)=>r.append(thumbOf(it,p,i)));c.append(r)}
   it.steps.forEach(s=>{const r=stepRow(it.id,s);
-   if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+span(s.min));
+   if(s.min&&!s.done&&!it.kept){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+span(s.min));
     if(s.end)t.dataset.end=s.end;t.onclick=e=>{e.preventDefault();s.end=s.end?0:Date.now()+s.min*60000;s.rang=false;if(s.end&&it.shared)it.ring='yes';save(it)};r.append(t)}
    c.append(r)});
   if(!it.steps.length){const r=stepRow(it.id);r.querySelector('.live').dataset.hint='Add a step';c.append(r)}
@@ -320,14 +333,6 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
   add.onclick=()=>{const t=inp.value.trim();if(!t){inp.focus();return}delete drafts[it.id];inp.value='';(it.log=it.log||[]).push({ts:Date.now(),text:t,note:true});save(it)};
   inp.onkeydown=e=>{if(e.key==='Enter')add.onclick()};const clip=el('button','pen','📎');clip.setAttribute('aria-label','Add a photo');clip.title='Add a photo';clip.onclick=()=>pick(it.id);row.append(inp,clip,add);c.append(row,itemHistory(it));
   box.append(c)}
- const old=every.filter(i=>i.archived).sort((a,b)=>b.archived-a.archived);
- if(old.length){const d=el('details','card');d.open=archiveOpen;d.ontoggle=()=>archiveOpen=d.open;d.append(el('summary','','Archive ('+old.length+')'));
-  for(const it of old){const w=el('div','step'),t=el('div');t.style.flex='1';t.append(el('b','',(it.shared?'👪 ':'')+it.title),itemHistory(it));
-   const b=el('button','','Restore');b.onclick=()=>{delete it.archived;save(it)};const del=el('button','x',it.shared?'Delete for everyone':'Delete permanently');let sure=false;del.onclick=()=>{if(!sure){sure=true;del.textContent='Tap again to delete'}else remove(it.id)};
-   const acts=el('div');acts.style.textAlign='right';acts.append(b,del);w.append(t,acts);d.append(w)}
-  box.append(d)}
- box.querySelectorAll('.editing textarea').forEach(grow);
- if(focus){const f=box.querySelector('[data-draft="'+focus+'"]');if(f)f.focus()}}
 const editing={};
 const hhmm=ts=>{if(!ts)return'';const d=new Date(ts);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 function startEdit(it){editing[it.id]={title:it.title,time:hhmm(it.at),note:it.note||'',steps:it.steps.map((s,i)=>({i,t:s.t})),
@@ -360,7 +365,7 @@ function field(tag,key,obj,prop,label){const f=el(tag);f.value=obj[prop];f.datas
 function grow(f){if(f.tagName==='TEXTAREA'){f.style.height='32px';f.style.height=f.scrollHeight+'px'}}
 function editor(it){const d=editing[it.id],c=el('div','card editing'),line=(f,onX)=>{const r=el('div','row'),x=el('button','x','✕');x.setAttribute('aria-label','Remove');x.onclick=()=>{onX();render()};r.append(f,x);return r};
  c.append(field('input',it.id+'-title',d,'title','Title'));
- const tl=el('div','row'),tm=field('input',it.id+'-time',d,'time','Reminder time');tm.type='time';tl.append(el('span','dim','Reminder'),tm);c.append(tl);
+ const tl=el('div','row'),tm=field('input',it.id+'-time',d,'time','Reminder time');tm.type='time';tl.append(el('span','dim','Reminder'),tm);if(!it.kept)c.append(tl);
  const go=(n,end)=>{render();const f=document.querySelector('[data-draft="'+it.id+'-s'+n+'"]');if(f)caret(f,end)};
  d.steps.forEach((st,n)=>{const f=field('textarea',it.id+'-s'+n,st,'t','Step');c.append(line(f,()=>d.steps.splice(n,1)));
   f.onkeydown=e=>{if(e.isComposing)return;if(e.key==='Backspace'&&!f.value.trim()&&n){e.preventDefault();d.steps.splice(n,1);go(n-1,true)}
@@ -377,7 +382,7 @@ function editor(it){const d=editing[it.id],c=el('div','card editing'),line=(f,on
   sh.onclick=()=>{if(!confirm(it.shared?'Make this note private? It disappears for the others. You keep it.':'Share this note with the family? Everyone in the family folder can read and change it, also its notes and history.'))return;
    const was=it.shared;applyEdit(it.id,d);if(was)unshare(it.id);else share(it.id)};c.append(sh)}
  const acts=el('div','row'),ok=el('button','primary','Save changes'),no=el('button','','Cancel');
- ok.onclick=()=>{applyEdit(it.id,d)};no.onclick=()=>{delete editing[it.id];render()};const ar=el('button','','Archive');ar.onclick=()=>{delete editing[it.id];archive(it.id)};acts.append(ok,no,ar);c.append(acts);return c}
+ ok.onclick=()=>{applyEdit(it.id,d)};no.onclick=()=>{delete editing[it.id];render()};const ar=el('button','','Archive');ar.onclick=()=>{delete editing[it.id];archive(it.id)};acts.append(ok,no,ar);const me=el('button','',it.kept?'Move to the list':'🧠 Move to Memories');me.onclick=()=>{applyEdit(it.id,d);it.kept?toList(it.id):keep(it.id)};c.append(me,acts);return c}
 function applyEdit(id,d){delete editing[id];const it=items[id];if(!it){render();return}
  const title=d.title.trim()||it.title;if(title!==it.title){it.title=title}
  const steps=[];
@@ -418,32 +423,43 @@ function ringRow(it){if(!it.shared)return null;const now=Date.now(),next=[it.at,
  else{r.append(el('span','dim',it.ring==='yes'?'🔔 The alarm sounds for you':'🔕 The alarm is silent for you'));b(it.ring==='yes'?'Turn off':'Turn on',it.ring==='yes'?'no':'yes')}
  return r}
 function setText(id,v){const it=items[id];if(!it)return;it.note=v;save(it)}
-function archive(id){const it=items[id];if(!it)return;it.archived=Date.now();it.rang=true;it.steps.forEach(s=>s.end=0);save(it)}
+// Memories: notes to keep, but not in the list. Nothing rings there. A step before it is deleted is the archive, as for all notes.
+function keep(id){const it=items[id];if(!it)return;const was={at:it.at,rang:it.rang,collapsed:it.collapsed,order:it.order,archived:it.archived},ends=it.steps.map(s=>[s.id,s.end]),rings=!it.archived&&(it.at>Date.now()||it.steps.some(s=>s.end>Date.now()));
+ it.kept=Date.now();delete it.archived;it.at=0;it.rang=true;it.collapsed=true;it.steps.forEach(s=>s.end=0);save(it);
+ undoBar('Moved to Memories'+(rings?'. Its alarm is off.':''),()=>{const it=items[id];if(!it)return;delete it.kept;for(const k in was)if(was[k]==null)delete it[k];else it[k]=was[k];for(const[q,end]of ends){const s=it.steps.find(s=>s.id===q);if(s&&!s.done)s.end=end}save(it)},6000)}
+function toList(id){const it=items[id];if(!it)return;const was=it.kept;delete it.kept;delete it.order;delete it.collapsed;save(it);undoBar('Moved to the list',()=>{const it=items[id];if(!it)return;it.kept=was;it.collapsed=true;save(it)},6000)}
+let memOpen=false,memFind='';
+const wordsIn=it=>[it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text),...placesOf(it).flatMap(p=>[p.name,p.address,p.phone])].join('\n').toLowerCase();
+function memories(list,box){if(!list.length)return;const w=el('div'),d=el('details','card'),f=el('input'),cards=el('div'),none=el('div','dim','Nothing found.');w.id='memories';f.id='memSearch';f.type='search';f.placeholder='Search in Memories';f.setAttribute('aria-label','Search in Memories');f.dataset.draft='memories';f.value=memFind;f.enterKeyHint='search';
+ const show=()=>{const q=memFind.toLowerCase().split(/\s+/).filter(Boolean);let n=0;for(const c of cards.children){const it=items[c.dataset.id],hit=!!it&&(!!editing[it.id]||q.every(x=>wordsIn(it).includes(x)));c.hidden=!hit;if(hit)n++}none.hidden=!!n;cards.hidden=!d.open};
+ f.oninput=()=>{memFind=f.value;show()};f.onkeydown=e=>{if(e.key==='Enter')f.blur()};d.open=memOpen;d.ontoggle=()=>{memOpen=d.open;show()};
+ d.append(el('summary','','🧠 Memories ('+list.length+')'),f);for(const it of list)cardOf(it,cards);const foot=el('div');foot.append(none);d.append(foot);w.append(d,cards);box.append(w);show()}
+function archive(id){const it=items[id];if(!it)return;delete it.kept;it.archived=Date.now();it.rang=true;it.steps.forEach(s=>s.end=0);save(it)}
 // A short message with Undo at the top of the screen.
 function undoBar(text,undo,ms){const old=$('undobar');if(old)old.remove();const o=el('div'),b=el('button','','Undo');o.id='undobar';o.setAttribute('role','status');
  o.onclick=()=>o.remove();b.onclick=undo;o.append(el('span','',text));if(undo)o.append(b);document.body.append(o);setTimeout(()=>o.remove(),ms)}
 // Add closes when something is saved, unless there is still text in it. The new notes are open, so they can be checked.
 function added(ids,text){$('msg').textContent='';if(!$('dump').value.trim()){$('dump').blur();$('add').open=false}
  const c=[...$('list').children].find(c=>c.dataset.id===ids[0]);if(c)c.scrollIntoView({block:'nearest'});undoBar(text,()=>ids.forEach(remove),10000)}
-// press and hold a heading to drag it, swipe it left to archive
+// press and hold a heading to drag it, swipe it left to archive, right for Memories (there: back to the list)
 function gestures(h,c,id){h.onpointerdown=e=>{if(dragging||e.button>0||e.target.closest('button')||e.target===document.activeElement)return;
- const x=e.clientX,y=e.clientY,pid=e.pointerId;let mode='',dx=0;
+ const x=e.clientX,y=e.clientY,pid=e.pointerId;let mode='',dx=0,ways=[];
  const timer=setTimeout(()=>{mode='drag';dragging=true;if(document.activeElement&&document.activeElement!==document.body)document.activeElement.blur();c.classList.add('moving');getSelection().removeAllRanges();startCarpet();grab=y-c.getBoundingClientRect().top;if(navigator.vibrate)navigator.vibrate(20)},400);let grab=0,shift=0,over=false;
  const move=m=>{if(m.pointerId!==pid)return;dx=m.clientX-x;const dy=m.clientY-y;
-  if(!mode){if(Math.hypot(dx,dy)<10)return;clearTimeout(timer);if(dx<0&&-dx>Math.abs(dy)){mode='swipe';dragging=true;c.classList.add('swiping')}else return done()}
-  if(mode==='swipe')c.style.transform='translateX('+Math.min(0,dx)+'px)';
+  if(!mode){if(Math.hypot(dx,dy)<10)return;clearTimeout(timer);if(Math.abs(dx)>Math.abs(dy)){mode='swipe';dragging=true;c.classList.add('swiping');const it=items[id];ways=[el('span','way l',it&&it.kept?'Move to the list':'🧠 Memories'),el('span','way r','Archive')];h.append(...ways)}else return done()}
+  if(mode==='swipe'){c.style.transform='translateX('+dx+'px)';ways[0].classList.toggle('on',dx>c.offsetWidth*.35);ways[1].classList.toggle('on',-dx>c.offsetWidth*.35)}
   else{const box=c.parentNode,all=[...box.children].filter(o=>o.dataset.id),at=all.indexOf(c),mid=o=>{const r=o.getBoundingClientRect();return r.top+r.height/2};
    over=m.clientY>=$('carpet').getBoundingClientRect().top-8;$('carpet').classList.toggle('over',over);
-   if(!over&&order==='manual'){if(at>0&&m.clientY<mid(all[at-1]))box.insertBefore(all[at-1],c.nextSibling);else if(at<all.length-1&&m.clientY>mid(all[at+1]))box.insertBefore(all[at+1],c)}
+   if(!over&&order==='manual'&&!(items[id]||{}).kept){if(at>0&&m.clientY<mid(all[at-1]))box.insertBefore(all[at-1],c.nextSibling);else if(at<all.length-1&&m.clientY>mid(all[at+1]))box.insertBefore(all[at+1],c)}
    shift=m.clientY-grab-(c.getBoundingClientRect().top-shift);c.style.transform='translateY('+shift+'px)';
    if(m.clientY<60)scrollBy(0,-10);else if(!over&&m.clientY>$('carpet').getBoundingClientRect().top-48)scrollBy(0,10)}};
  const touch=t=>{if(mode&&t.cancelable)t.preventDefault()};
  const up=u=>{if(u.pointerId===pid)done(u.type==='pointercancel')};
  function done(cancelled){clearTimeout(timer);removeEventListener('pointermove',move);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);h.removeEventListener('touchmove',touch);
   if(!mode)return;const was=mode;setTimeout(()=>{h.removeEventListener('touchend',touch);mode=''},50);if(document.activeElement&&document.activeElement.isContentEditable)document.activeElement.blur();
-  dragging=false;c.classList.remove('moving','swiping');c.style.transform='';
+  dragging=false;c.classList.remove('moving','swiping');c.style.transform='';ways.forEach(e=>e.remove());
   if(was==='drag'){$('carpet').classList.remove('on','over');const it=items[id];
-   if(over&&!cancelled&&it){it.hidden=true;save(it)}else{if(order==='manual')keepOrder();render()}}else if(!cancelled&&-dx>c.offsetWidth*.35){archive(id);undoBar('Archived',()=>{const it=items[id];if(!it)return;delete it.archived;save(it)},6000)}else render()}
+   if(over&&!cancelled&&it){it.hidden=true;save(it)}else{if(order==='manual')keepOrder();render()}}else if(!cancelled&&-dx>c.offsetWidth*.35){const kept=(items[id]||{}).kept;archive(id);undoBar('Archived',()=>{const it=items[id];if(!it)return;delete it.archived;if(kept)it.kept=kept;save(it)},6000)}else if(!cancelled&&dx>c.offsetWidth*.35)(items[id]||{}).kept?toList(id):keep(id);else render()}
  addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
  h.addEventListener('touchmove',touch,{passive:false});h.addEventListener('touchend',touch,{passive:false})};
  h.oncontextmenu=e=>{if(e.target!==document.activeElement)e.preventDefault()}}
@@ -551,9 +567,15 @@ let shop=null;try{shop=HeadspaceShopping.clean(JSON.parse(localStorage.getItem(K
 const shopOn=()=>!!shop&&!shop.none,CART='🛒 ';
 // The family apps share one address. Opened from the same place, such as Familjeappar, Headspace can read (never change) the connection Shoppinglist keeps on this device.
 function foundShop(){try{const v=JSON.parse(localStorage.getItem('shoppinglista-sync-v1'));return v?HeadspaceShopping.clean({ts:1,url:v.url,key:v.anonKey,code:v.code}):null}catch(e){return null}}
+// Connects by itself. ts 1: a connection or a Disconnect from another device wins over it. One that is changed in Shoppinglist
+// is taken over once, so two devices with different ones do not take turns. After Disconnect only the person connects again.
+let finding=null;
+const autoShop=()=>finding=finding||(async()=>{if(shop&&shop.none)return'';const f=foundShop();if(!f)return'';const sig=HeadspaceSync.hash([f.url,f.key,f.code].join('\n'))+'',seen=localStorage.getItem(KEYS.shopSeen),mark=()=>{try{localStorage.setItem(KEYS.shopSeen,sig)}catch(e){}};
+ if(shopOn()&&(seen===null||seen===sig||['url','key','code'].every(k=>shop[k]===f[k]))){mark();return''}
+ const was=shop;try{await HeadspaceShopping.read(f)}catch(e){return shopError(e)}if(shop===was){keepShop({...f,ts:shopOn()?Math.max(Date.now(),shop.ts+1):1});rev++;syncSoon()}mark();return''})().finally(()=>finding=null);
 async function connectShop(c){try{await HeadspaceShopping.read(c)}catch(e){return shopError(e)}keepShop({...c,ts:Math.max(Date.now(),(shop?shop.ts:0)+1)});rev++;syncSoon();return''}
 function keepShop(v){shop=v;try{v?localStorage.setItem(KEYS.shop,JSON.stringify(v)):localStorage.removeItem(KEYS.shop)}catch(e){}showShop()}
-function showShop(){$('shopText').textContent=shopOn()?'Connected to Gemensam in Shoppinglist. Things you add are seen by everyone who shares that list.':'Put things from a note on Gemensam in Shoppinglist. '+(foundShop()?'Your list was found on this device: tap Use the list in Shoppinglist.':'If you open both apps from Familjeappar, the list is found by itself. Or open ⚙ in Shoppinglist, tap Kopiera allt, and paste it here.');$('shopPaste').hidden=$('shopOn').hidden=shopOn();$('shopOff').hidden=!shopOn();$('shopFound').hidden=shopOn()||!foundShop()}
+function showShop(){$('shopText').textContent=shopOn()?'Connected to Gemensam in Shoppinglist. Things you add are seen by everyone who shares that list.':'Put things from a note on Gemensam in Shoppinglist. '+(foundShop()?'Your list was found on this device: tap Use the list in Shoppinglist.':'Open both apps from Familjeappar once, and the list is connected by itself. Or open ⚙ in Shoppinglist, tap Kopiera allt, and paste it here.');$('shopPaste').hidden=$('shopOn').hidden=shopOn();$('shopOff').hidden=!shopOn();$('shopFound').hidden=shopOn()||!foundShop()}
 const shopError=e=>({network:'No contact with the shopping list. Check the internet connection.',refused:'The shopping list did not accept the connection. Copy it again in Shoppinglist.',no_list:'The shopping list was not found. Open Shoppinglist and check that it is connected.',unknown_form:'The shopping list looks different from what Headspace knows. Nothing was changed.',busy:'Someone else is changing the shopping list right now. Try again.'}[e&&e.code]||'The shopping list did not answer as it should. Try again later.');
 // all: the person asked for it, so every open step counts, or else the lines of the text, or the title.
 function shopThings(it,all){const H=HeadspaceShopping,open=it.steps.filter(s=>!s.done).map(s=>s.t),lines=[...open,...(it.note||'').split('\n')].filter(l=>l.trim()&&!TOTAL.test(l)),titled=H.TITLE.test(it.title);
@@ -564,6 +586,7 @@ function shopRow(it){if(!suggest)return[];const sent=sentTo(it),left=shopThings(
  const r=el('div','step'),b=el('button','asLink','🛒 Add to shopping list');b.onclick=()=>toShop(it.id);r.append(b);return[r]}
 async function toShop(id,all){const it=items[id];if(!it)return;const H=HeadspaceShopping,sent=sentTo(it),things=shopThings(it,all),copy=['Copy as a list',(b,close)=>navigator.clipboard.writeText(things.map(t=>t.t+(t.qty?', '+t.qty:'')).join('\n')).then(()=>{b.textContent='Copied';setTimeout(close,700)},()=>b.textContent='Could not copy'),'stay'];
  if(!things.length){menu('There is nothing to buy in this note.',[]);return}
+ if(!shopOn()&&!(shop&&shop.none)&&foundShop()){const bad=await autoShop();if(bad&&!shopOn()){menu(bad,[['Try again',()=>toShop(id,all)],copy]);return}}
  const found=shopOn()?null:foundShop();
  if(found){menu('Use the list in Shoppinglist? Headspace found Gemensam on this device. You only do this once.',[['Connect',async()=>{const bad=await connectShop(found);if(bad)menu(bad,[['Try again',()=>toShop(id,all)],copy]);else toShop(id,all)}],copy]);return}
  if(!shopOn()){menu('Headspace is not connected to Shoppinglist yet. You do it once, in Settings.',[['Open Settings',()=>{page('settings',true,'settingsTitle');$('shop').scrollIntoView()}],copy]);return}
@@ -575,12 +598,13 @@ async function toShop(id,all){const it=items[id];if(!it)return;const H=Headspace
  let last='';try{last=localStorage.getItem(KEYS.shopStore)||''}catch(e){}
  const known=stores.map(x=>x.name).sort((a,b)=>a.localeCompare(b,'sv')),said=(HeadspaceLinks.find(it.title).find(x=>x.kind==='find')||{}).text||'',hit=known.filter(named).sort((a,b)=>b.length-a.length)[0];
  if(!hit&&said&&!known.some(n=>low(n)===low(said)))known.unshift(H.tidy(said));
- const lab=el('label','','Shop'),pickShop=el('select'),other=el('input');for(const n of known){const o=el('option','',n);o.value=n;pickShop.append(o)}const more=el('option','','Another shop…');more.value='';pickShop.append(more);
- pickShop.value=hit||(said?known.find(n=>low(n)===low(said)):known.find(n=>n===last))||known[0]||'';other.type='text';other.placeholder='Name of the shop';other.setAttribute('aria-label','Name of the shop');lab.append(pickShop);s.box.append(lab,other);
- const box=el('div');s.box.append(box);let picks=[];const store=()=>pickShop.value||other.value.trim();
- const show=()=>{const was=new Map(picks.map(p=>[p.raw,p.b.checked]));other.hidden=!!pickShop.value;const have=(stores.find(x=>low(x.name)===low(store()))||{items:[]}).items.map(low);box.textContent='';picks=[];
+ const lab=el('label','','Shop'),pickShop=el('select'),other=el('input');for(const n of known){const o=el('option','',n);o.value=n;pickShop.append(o)}
+ let fresh=!known.length;const swap=el('button','asLink');swap.type='button';
+ pickShop.value=hit||(said?known.find(n=>low(n)===low(said)):known.find(n=>n===last))||known[0]||'';other.type='text';other.placeholder='Name of the shop';other.setAttribute('aria-label','Name of the shop');lab.append(pickShop);s.box.append(lab,other,swap);
+ const box=el('div');s.box.append(box);let picks=[];const store=()=>fresh?other.value.trim():pickShop.value;
+ const show=()=>{const was=new Map(picks.filter(p=>!p.b.disabled).map(p=>[p.raw,p.b.checked]));lab.hidden=fresh;other.hidden=!fresh;s.o.classList.toggle('form',fresh);swap.textContent=fresh?'Choose from my shops':'+ New shop';swap.hidden=!known.length;const have=(stores.find(x=>low(x.name)===low(store()))||{items:[]}).items.map(low);box.textContent='';picks=[];
   for(const t of things){const name=store()?H.without(t.t,store()):t.t,on=have.includes(low(name)),l=el('label','pick'+(on?' off':'')),b=el('input');b.type='checkbox';b.disabled=on;b.checked=!on&&(was.has(t)?was.get(t):!sent.includes(low(name)));l.append(b,el('span','',name+(t.qty?', '+t.qty:'')+(on?' (already on the list)':'')));box.append(l);picks.push({raw:t,b,t:name,qty:t.qty})}};
- pickShop.onchange=show;other.onchange=show;show();
+ pickShop.onchange=other.oninput=show;swap.onclick=()=>{fresh=!fresh;show();if(fresh)other.focus()};show();
  s.button('Add',async b=>{const n=store(),go=picks.filter(p=>p.b.checked&&!p.b.disabled);if(!n){other.focus();return}if(!go.length)return;b.disabled=true;b.textContent='Adding…';
   try{const added=await H.add(shop,n,go,(od&&od.cfg.name||'').split(' ')[0]||'Headspace');try{localStorage.setItem(KEYS.shopStore,n)}catch(e){}s.close();const now=items[id];
    if(added.length&&now){now.log=[...(now.log||[]),{ts:Date.now(),note:true,text:CART+'Added to '+H.tidy(n)+': '+added.join(', ')}];save(now)}undoBar(added.length?'Added '+added.length+' to '+H.tidy(n):'Already on the list',null,5000)}
@@ -589,6 +613,7 @@ async function toShop(id,all){const it=items[id];if(!it)return;const H=Headspace
 $('shopOn').onclick=async()=>{const c=HeadspaceShopping.decode($('shopPaste').value);if(!c){$('shopMsg').textContent='That is not a connection from Shoppinglist. Tap Kopiera allt there, and paste it here.';return}
  useShop(c)};
 const useShop=async c=>{$('shopMsg').textContent='Connecting…';const bad=await connectShop(c);$('shopMsg').textContent=bad;if(!bad)$('shopPaste').value=''};
+autoShop();document.addEventListener('visibilitychange',()=>{if(!document.hidden)autoShop()});
 $('shopFound').onclick=()=>{const c=foundShop();if(c)useShop(c);else showShop()};
 $('shopOff').onclick=()=>{keepShop({ts:Math.max(Date.now(),(shop?shop.ts:0)+1),none:true});$('shopMsg').textContent='Disconnected. The shopping list itself is not changed.';rev++;syncSoon()};
 showShop();
@@ -991,8 +1016,8 @@ function importCopy(text){let data;try{data=JSON.parse(String(text).replace(/^\u
   if(it.shared){it.id='i'+HeadspaceSync.hash(it.id);delete it.shared;delete it.by;if(Object.hasOwn(next,it.id)){had++;continue}}HeadspaceSync.keepRang(it,it);delete it.ring;silence(it);HeadspaceSync.stamp(null,it,Date.now());next[it.id]=it;added.push(it)}
  if(added.length){try{localStorage.setItem(KEYS.data,JSON.stringify(next))}catch(e){say('There is not enough space to save the copy. Nothing was changed.');return false}
   items=next;for(const it of added)saved[it.id]=JSON.stringify(it);changed()}
- const live=added.filter(i=>!i.archived&&!i.hidden).length,arch=added.filter(i=>i.archived).length,hid=added.length-live-arch;
- say('Added '+added.length+(arch||hid?' ('+[live+' in the list',arch&&arch+' archived',hid&&hid+' in Backspace'].filter(Boolean).join(', ')+')':'')+'.'+(had?' '+had+' already here, left as '+(had===1?'it is.':'they are.'):'')+(bad?' '+bad+' could not be read.':''));return true}
+ const live=added.filter(i=>!i.archived&&!i.hidden&&!i.kept).length,arch=added.filter(i=>i.archived).length,mem=added.filter(i=>i.kept&&!i.archived&&!i.hidden).length,hid=added.length-live-arch-mem;
+ say('Added '+added.length+(arch||hid||mem?' ('+[live+' in the list',mem&&mem+' in Memories',arch&&arch+' archived',hid&&hid+' in Backspace'].filter(Boolean).join(', ')+')':'')+'.'+(had?' '+had+' already here, left as '+(had===1?'it is.':'they are.'):'')+(bad?' '+bad+' could not be read.':''));return true}
 $('importPasted').onclick=()=>{const t=$('importText').value;if(!t.trim()){say('Paste a copy first.');return}if(importCopy(t))$('importText').value=''};
 $('importFile').onclick=()=>$('importPick').click();
 $('importPick').onchange=async()=>{const f=$('importPick').files[0];if(!f)return;try{importCopy(await f.text())}catch(e){say('Could not read the file. Nothing was changed.')}$('importPick').value=''};
