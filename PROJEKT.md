@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.19** (places saved before; Archive and Memories on one row), published 2026-12-31 after the user's yes.
+- **Live: v1.20** (the bottom of the screen looks like empty paper), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,6 +50,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.20, published 2026-12-31:** the strip that opens Backspace is meant to be a little hidden (the user), so it shows the
+  page's lines, and is white only when a note goes on behind it (`paper` in index.html).
 - **v1.19 (places saved before, one row for Archive and Memories), published 2026-12-31.** The user's ideas.
 - **v1.18 (sums in ordinary text), published 2026-12-31.** The user saw on their iPhone that these were missed, and that
   a thing added to a new shop worked.
