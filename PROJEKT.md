@@ -47,6 +47,10 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
   To check on a real iPhone: that the strip goes back
   to the bottom after typing. The user's screenshot showed it pushed up as far as the page was scrolled;
   it could not be reproduced in the simulated iPhone.
+- The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
+- **v1.10 (web and e-mail addresses) is built on the branch `claude/bold-bardeen-zf84l9`, not published
+  yet.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
+  the menu for links in the text. The new wording to Claude is not tested with a real key.
 - Claude sorting with a real key confirmed by the user 2026-12-30 (dictated Swedish text, two alarms).
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
@@ -68,7 +72,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 10. v1.8 Folded corner instead of the triangle, alarm time and ⋯ further to the right
 11. v1.9 Save status small and centred in the strip at the bottom (problems stay at the top), Add closes
     when a note is saved, with Undo for 10 seconds (a tap on the message closes it)
-12. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
+12. v1.10 Web and e-mail addresses, Settings Links (Collected or In the text), readable titles from Claude
+13. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
     needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
     OpenAI and Gemini). Its storage and training terms are not checked yet.
 
@@ -186,6 +191,9 @@ Claude key.
   place number (`p`) between theirs, so the order is the same on every device.
 - Steps with timers, alarms, simple notes, phone numbers. History shows when a note was created and
   last modified (old detailed lines are still in the data, but not shown, and no new ones are written)
+- Web addresses, e-mail addresses and phone numbers (`links.js`) get a row each under the text, or with
+  Settings, Links, In the text: they are links where they stand, and a tap asks Open, Copy or Edit. The
+  choice is kept on the device. Not shown on collapsed notes. The label always starts with the real site.
 - Tap text to edit; Edit mode for structure
 - Press and hold a heading to reorder, or drag it to the bottom to hide it in "Backspace"
   (double-tap the bottom bar to get it back)

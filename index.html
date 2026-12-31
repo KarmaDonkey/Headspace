@@ -106,8 +106,13 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 .lines{min-height:calc(100% - 73px);padding:0 18px 96px;background:var(--rule)}
 .page h2{margin:0 -18px;padding:0 18px;font-size:18px;font-weight:800;line-height:32px;background:#e6dcfb}body.dark .page h2{background:#342b52}
 .page .acts{display:flex;gap:0 20px;flex-wrap:wrap}.page .acts button{padding:0}.page button[hidden],#family div[hidden]{display:none}
-#looks button{color:var(--dim)}#looks [aria-pressed=true]{color:var(--acc);font-weight:800;text-decoration:underline;text-underline-offset:4px}
+#looks button,#linkset button{color:var(--dim)}#looks [aria-pressed=true],#linkset [aria-pressed=true]{color:var(--acc);font-weight:800;text-decoration:underline;text-underline-offset:4px}
 #versions ul{margin:0;padding-left:20px}
+a.call{overflow-wrap:anywhere}.link{color:var(--acc);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#linkmenu{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:flex-end}
+#linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
+#linkmenu .what{color:var(--dim);overflow-wrap:anywhere;line-height:24px;padding:4px 0 8px}
+#linkmenu a,#linkmenu button{display:block;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;background:none;color:var(--acc);font-weight:700;text-align:left;text-decoration:none;padding:0;min-height:48px;line-height:48px}#linkmenu button:last-child{color:var(--dim)}
 /* Text stands on the lines. Each card draws its own, from its own top, so that nothing above it can move them. All heights are whole lines of 32px. */
 body{--rule:repeating-linear-gradient(transparent 0 25px,var(--line) 25px 27px,transparent 27px 32px)}
 .card:not(button){margin-left:-18px;margin-right:-18px;padding:0 18px;background:var(--rule) var(--bg)}
@@ -152,6 +157,10 @@ body.dark .fold::after{background:#6a5a9e}
 <section class="card" id="looks"><h2>Appearance</h2>
  <div class="acts" role="group" aria-label="Appearance"><button data-theme="">Automatic</button><button data-theme="light">Light</button><button data-theme="dark">Dark</button></div>
 </section>
+<section class="card" id="linkset"><h2>Links</h2>
+ <div class="dim">Web addresses, e-mail addresses and phone numbers in your notes. Collected: one row for each, under the text. In the text: tap one where it stands to open, copy or edit it.</div>
+ <div class="acts" role="group" aria-label="Links"><button data-links="">Collected</button><button data-links="text">In the text</button></div>
+</section>
 <section class="card" id="cloud"><h2>OneDrive</h2>
  <div class="dim" id="account"></div>
  <div class="acts"><button id="signin2">Sign in with Microsoft</button><button id="syncNow">Sync now</button><button id="signOut">Sign out</button></div>
@@ -191,11 +200,13 @@ body.dark .fold::after{background:#6a5a9e}
 <div class="lines"><div id="versions"></div></div></div>
 <div id="alert"><div id="alertText"></div><button id="ok">OK</button></div>
 <script src="sync.js"></script>
+<script src="links.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.9';
+const APP_VERSION='1.10';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.10','31 Dec 2026',['Web addresses and e-mail addresses work like phone numbers: a row under the text opens them.','Settings, Links: choose rows under the text, or links in the text that ask if you want to open, copy or edit.','Claude gives a web address a readable title.']],
  ['1.9','31 Dec 2026',['When everything is saved, a small line at the bottom says so. Problems are still shown at the top.','Add closes when a note is saved, and you can undo for a while.','The strip at the bottom goes back to its place after typing.']],
  ['1.8','30 Dec 2026',['More room for the title: tap the folded corner to open or close a note. The alarm time and ⋯ are further to the right.']],
  ['1.7','30 Dec 2026',['The text now stands on the lines, as when you write by hand.','⋯ instead of Edit, which leaves more room for the title.','Save as is no longer repeats the title as a step. A note without steps shows an empty one, ready to write in.','Add tells you what is missing when Claude cannot sort.']],
@@ -208,7 +219,7 @@ const VERSIONS=[
  ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',claude:'headspace.claudeKey.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',claude:'headspace.claudeKey.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
@@ -244,10 +255,10 @@ const when=ts=>new Date(ts).toLocaleString('en-GB',{day:'numeric',month:'short',
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
 const hm=ts=>new Date(ts).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
 function left(end){const s=Math.max(0,Math.round((end-Date.now())/1000)),h=Math.floor(s/3600),m=Math.floor(s%3600/60);return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s%60).padStart(2,'0')}
-function render(){const a=document.activeElement;if(dragging||quiet||a&&a.isContentEditable)return;const box=$('list'),focus=document.activeElement&&document.activeElement.dataset.draft;box.textContent='';
+function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu')||a&&a.isContentEditable)return;const box=$('list'),focus=document.activeElement&&document.activeElement.dataset.draft;box.textContent='';
  const every=Object.values(items),all=every.filter(i=>!i.archived&&!i.hidden).sort(compare);
  $('demo').style.display=ready&&!every.length?'block':'none';
- for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v)));
+ for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v),it.collapsed));
   if(it.at)h.append(el('span','time','⏰ '+(new Date(it.at).toDateString()===new Date().toDateString()?'':new Date(it.at).toLocaleDateString('en-GB',{weekday:'short'})+' ')+hm(it.at)));
   if(it.shared){const f=el('span','','👪');f.setAttribute('role','img');f.setAttribute('aria-label','Shared with the family');h.append(f)}
   gestures(h,c,it.id);const ed=el('button','edit','⋯');ed.setAttribute('aria-label','Edit '+it.title);ed.title='Edit';ed.onclick=()=>startEdit(it);h.append(ed);const fold=el('button','fold');fold.setAttribute('aria-label',(it.collapsed?'Expand ':'Collapse ')+it.title);fold.setAttribute('aria-expanded',!it.collapsed);
@@ -258,8 +269,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||a&&a.isCont
   c.append(h,el('div','dim','Created '+when(it.created)+(it.shared?' · Shared'+(it.by&&it.by.name?' by '+it.by.name:''):'')));
   const bell=ringRow(it);if(bell)c.append(bell);
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v)));
-  for(const n of phones(it)){const r=el('div','step'),a=el('a','call','📞 Call '+n),k=el('button','','Copy');a.href='tel:'+n.replace(/[^+\d]/g,'');r.append(el('span'));r.firstChild.append(a);
-   k.onclick=()=>navigator.clipboard.writeText(n).then(()=>k.textContent='Copied',()=>k.textContent=n);r.append(k);c.append(r)}
+  if(!linkStyle)for(const x of linksIn(it))c.append(linkRow(x));
   it.steps.forEach(s=>{const r=stepRow(it.id,s);
    if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+(s.min>=60?String(+(s.min/60).toFixed(2))+' h':s.min+' min'));
     if(s.end)t.dataset.end=s.end;t.onclick=e=>{e.preventDefault();s.end=s.end?0:Date.now()+s.min*60000;s.rang=false;if(s.end&&it.shared)it.ring='yes';save(it)};r.append(t)}
@@ -307,7 +317,7 @@ function stepRow(id,s){const r=el('div','step'+(s&&s.done?' done':'')),b=el('inp
 function putStep(r,it,t,done){if(!it)return;const s=step(t);s.done=!!done;let n=0;
  for(let p=r.previousElementSibling;p;p=p.previousElementSibling){const i=p.dataset.sid?it.steps.findIndex(q=>q.id===p.dataset.sid):-1;if(i>=0){n=i+1;break}}
  it.steps.splice(n,0,s);save(it);r.dataset.sid=s.id}
-function caret(e,end){e.focus();if('value'in e){const n=end?e.value.length:0;e.setSelectionRange(n,n);return}const g=getSelection();g.selectAllChildren(e);if(end)g.collapseToEnd();else g.collapseToStart()}
+function caret(e,end){if(e.edit)e.edit();else e.focus();if('value'in e){const n=end?e.value.length:0;e.setSelectionRange(n,n);return}const g=getSelection();g.selectAllChildren(e);if(end)g.collapseToEnd();else g.collapseToStart()}
 function field(tag,key,obj,prop,label){const f=el(tag);f.value=obj[prop];f.dataset.draft=key;f.setAttribute('aria-label',label);f.placeholder=label;f.oninput=()=>{obj[prop]=f.value;grow(f)};if(tag==='textarea'){f.rows=1;f.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();f.blur()}}}return f}
 function grow(f){if(f.tagName==='TEXTAREA'){f.style.height='32px';f.style.height=f.scrollHeight+'px'}}
 function editor(it){const d=editing[it.id],c=el('div','card editing'),line=(f,onX)=>{const r=el('div','row'),x=el('button','x','✕');x.setAttribute('aria-label','Remove');x.onclick=()=>{onX();render()};r.append(f,x);return r};
@@ -342,14 +352,19 @@ function applyEdit(id,d){delete editing[id];const it=items[id];if(!it){render();
  if(d.time!==hhmm(it.at)){if(d.time){const x=new Date();const p=d.time.split(':');x.setHours(+p[0],+p[1],0,0);if(x<=new Date())x.setDate(x.getDate()+1);it.at=x.getTime();if(it.shared)it.ring='yes';}else{it.at=0;}it.rang=false}
  save(it)}
 let renderTimer=0,quiet=false;
-function live(tag,cls,text,label,commit){const e=el(tag,(cls?cls+' ':'')+'live',text);try{e.contentEditable='plaintext-only'}catch(x){e.contentEditable='true'}
+function live(tag,cls,text,label,commit,plain){const e=el(tag,(cls?cls+' ':'')+'live',text);try{e.contentEditable='plaintext-only'}catch(x){e.contentEditable='true'}
  const editable=e.contentEditable;
- if(tag==='b'){e.removeAttribute('contenteditable');e.onclick=k=>{if(e.isContentEditable)return;e.contentEditable=editable;e.focus();
-   const p=document.caretRangeFromPoint&&document.caretRangeFromPoint(k.clientX,k.clientY);if(p&&e.contains(p.startContainer)){const g=getSelection();g.removeAllRanges();g.addRange(p)}}}
+ // A heading, or a text with links in it, becomes a text field first when it is tapped.
+ const links=()=>!!linkStyle&&!plain&&HeadspaceLinks.find(e.textContent).length>0,lazy=()=>tag==='b'||links();
+ const rest=()=>{if(lazy())e.removeAttribute('contenteditable');if(links())decorate(e,e.textContent)};
+ e.edit=n=>{if(!e.isContentEditable){e.textContent=e.textContent;e.contentEditable=editable}e.focus();if(n==null||!e.firstChild)return;const g=getSelection();g.collapse(e.firstChild,Math.min(n,e.firstChild.length))};
+ e.onclick=k=>{if(e.isContentEditable)return;const p=document.caretRangeFromPoint&&document.caretRangeFromPoint(k.clientX,k.clientY);let n=null;
+   if(p&&e.contains(p.startContainer)){const x=document.createRange();x.selectNodeContents(e);x.setEnd(p.startContainer,p.startOffset);n=x.toString().length}e.edit(n)};
+ rest();
  e.setAttribute('role','textbox');e.setAttribute('aria-label',label);let before=text;
  e.onfocus=()=>before=e.textContent;
  e.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();e.blur()}else if(k.key==='Escape'){e.textContent=before;e.blur()}};
- e.onblur=()=>{if(tag==='b')e.removeAttribute('contenteditable');const v=e.innerText.replace(/\s*\n\s*/g,' ').trim();if(v!==before.trim()){quiet=true;try{commit(v,before)}finally{quiet=false}}clearTimeout(renderTimer);renderTimer=setTimeout(render,300)};return e}
+ e.onblur=()=>{if(e.contains(document.activeElement))return;const v=e.innerText.replace(/\s*\n\s*/g,' ').trim();rest();if(v!==before.trim()){quiet=true;try{commit(v,before)}finally{quiet=false}}clearTimeout(renderTimer);renderTimer=setTimeout(render,300)};return e}
 function setTitle(id,v){const it=items[id];if(!it||!v)return;it.title=v;save(it)}
 function setStep(id,sid,v){const it=items[id],s=it&&it.steps.find(q=>q.id===sid);if(!s||s.t===v)return;
  if(!v){it.steps.splice(it.steps.indexOf(s),1);}else{const m=minutes(v);if(m!==s.min){s.min=m;s.end=0;s.rang=false}s.t=v;}save(it)}
@@ -414,8 +429,24 @@ function under(){let o=$('under');if(!o){o=el('div');o.id='under';o.setAttribute
  const done=el('button','','Done');done.onclick=()=>o.remove();o.append(done)}
 function itemHistory(it){const d=el('details','dim');d.open=opened.has(it.id);d.ontoggle=()=>d.open?opened.add(it.id):opened.delete(it.id);d.append(el('summary','','History'));
  d.append(el('div','note','Created '+when(it.created)),el('div','note','Last modified '+when(HeadspaceSync.modified(it))));return d}
-function phones(it){const text=[it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n');
- return [...new Set((text.match(/(?<![\w-])(?:\+\d{1,3}|0)[\d ()-]{5,16}\d(?![\w-])/g)||[]).filter(n=>{const d=n.replace(/\D/g,'').length;return d>=7&&d<=15}))]}
+// ---- Web addresses, e-mail addresses and phone numbers (links.js) ----
+const DO={web:['🔗 Open ','Open'],mail:['✉️ Email ','Email'],phone:['📞 Call ','Call']};
+let linkStyle='';try{linkStyle=localStorage.getItem(KEYS.links)==='text'?'text':''}catch(e){}
+const linksIn=it=>HeadspaceLinks.unique(HeadspaceLinks.find([it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n')));
+function anchor(x,text){const a=el('a','call',text);a.href=x.href;if(x.kind==='web'){a.target='_blank';a.rel='noopener noreferrer'}return a}
+function copyTo(k,text){navigator.clipboard.writeText(text).then(()=>k.textContent='Copied',()=>k.textContent=text)}
+function linkRow(x){const r=el('div','step'),s=el('span'),k=el('button','','Copy');s.append(anchor(x,DO[x.kind][0]+x.label));k.onclick=()=>copyTo(k,x.text);r.append(s,k);return r}
+// Links in the text: a tap on one asks what to do, a tap beside it edits.
+function decorate(e,text){e.textContent='';let at=0;for(const x of HeadspaceLinks.find(text)){const a=el('span','link',x.text);a.tabIndex=0;a.setAttribute('role','button');
+  a.onclick=k=>{if(e.isContentEditable)return;k.stopPropagation();ask(x,e,a)};a.onkeydown=k=>{if(k.key==='Enter'){k.preventDefault();k.stopPropagation();a.onclick(k)}};
+  e.append(text.slice(at,x.index),a);at=x.index+x.text.length}e.append(text.slice(at))}
+function ask(x,e,from){if($('linkmenu'))return;const o=el('div'),box=el('div','sheet'),close=()=>{o.remove();if(from.isConnected)from.focus({preventScroll:true})};o.id='linkmenu';
+ box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label',x.text);box.tabIndex=-1;
+ const go=anchor(x,DO[x.kind][1]),copy=el('button','','Copy'),edit=el('button','','Edit'),no=el('button','','Cancel');
+ go.onclick=()=>setTimeout(close);copy.onclick=()=>navigator.clipboard.writeText(x.text).then(()=>{copy.textContent='Copied';setTimeout(close,700)},()=>copy.textContent='Could not copy');
+ edit.onclick=()=>{o.remove();if(e.isConnected)e.edit(x.index+x.text.length)};no.onclick=close;
+ o.onclick=k=>{if(k.target===o)close()};o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();close()}};
+ box.append(el('div','what',x.text),go,copy,edit,no);o.append(box);document.body.append(o);box.focus({preventScroll:true})}
 const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 // Only what is typed under Add, or the chosen photo, is sent to Claude. Never other notes.
 async function sortIn(text,file){const now=new Date(),key=claudeKey();if(!key)return;$('msg').textContent='Claude is sorting. It can take a minute.';$('sort').disabled=$('photo').disabled=true;let ai=null;
@@ -479,7 +510,7 @@ let od=null,odText=null,cloud='off',cloudMsg='',cloudAt=0,syncing=false,syncTime
 const P={known:null,rev:-1},F={known:null,rev:-1},forget=()=>{P.known=F.known=null};
 const signedIn=()=>!!od&&od.signedIn();
 // Never swap the notes under someone who is typing, dragging or pressing.
-const busy=()=>{const a=document.activeElement;return pressed||dragging||Object.keys(editing).length>0||!!a&&(a.isContentEditable||!!a.closest('#list')&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='checkbox')};
+const busy=()=>{const a=document.activeElement;return pressed||dragging||!!$('linkmenu')||Object.keys(editing).length>0||!!a&&(a.isContentEditable||!!a.closest('#list')&&/^(INPUT|TEXTAREA)$/.test(a.tagName)&&a.type!=='checkbox')};
 addEventListener('pointerdown',()=>pressed=true,true);for(const n of ['pointerup','pointercancel'])addEventListener(n,()=>pressed=false,true);
 function showCloud(){const t=$('status'),b=$('signin');
  const texts={off:'Saved on this device only.',syncing:'Saving to OneDrive…',ok:'Saved in your OneDrive '+(cloudAt?hm(cloudAt):'')+'.',waiting:'Will save to OneDrive when you finish editing.',
@@ -645,6 +676,8 @@ function mode(){const c=chosen(),dark=c?c==='dark':system.matches;document.body.
  for(const b of document.querySelectorAll('#looks button'))b.setAttribute('aria-pressed',b.dataset.theme===(c||''))}
 for(const b of document.querySelectorAll('#looks button'))b.onclick=()=>{try{if(b.dataset.theme)localStorage.setItem(KEYS.theme,b.dataset.theme);else localStorage.removeItem(KEYS.theme)}catch(e){}mode()};
 system.addEventListener('change',mode);
+const linkButtons=()=>document.querySelectorAll('#linkset button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.links===linkStyle));
+document.querySelectorAll('#linkset button').forEach(b=>b.onclick=()=>{linkStyle=b.dataset.links;try{localStorage.setItem(KEYS.links,linkStyle)}catch(e){}linkButtons();render()});linkButtons();
 // ---- Settings and About ----
 function page(id,open,focus){$(id).hidden=!open;document.body.style.overflow=$('settings').hidden?'':'hidden';if(open)$(id).scrollTop=0;$(focus).focus({preventScroll:true})}
 $('gear').onclick=()=>page('settings',true,'settingsTitle');$('settingsDone').onclick=()=>page('settings',false,'gear');
