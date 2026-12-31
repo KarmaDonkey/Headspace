@@ -41,6 +41,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.6 (steps as a bullet list), published 2026-12-29.** Not yet confirmed by the user.
 - **v1.7 (text on the lines, ⋯ instead of Edit), published 2026-12-30.** Not yet confirmed by the user.
 - **v1.8 (folded corner opens and closes a note, more room for the title), published 2026-12-30.**
+  GitHub kept the Pages build queued for hours, so it was started again with a new commit on `main`.
   Not yet confirmed by the user. The corner on closed notes is the user's own sketch.
 - Claude sorting with a real key confirmed by the user 2026-12-30 (dictated Swedish text, two alarms).
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
