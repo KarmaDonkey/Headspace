@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.10** (web and e-mail addresses), published 2026-12-31 after the user's yes.
+- **Live: v1.11** (photos on notes), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,7 +50,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
-- **v1.11 (photos) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.** To check on a
+- **v1.11 (photos), published 2026-12-31.** To check on a
   real iPhone: taking a photo from the Home Screen app, pinch zoom, Share, and how Claude reads a real letter.
 - Claude sorting with a real key confirmed by the user 2026-12-30 (dictated Swedish text, two alarms).
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
