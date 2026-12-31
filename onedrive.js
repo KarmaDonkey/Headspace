@@ -178,6 +178,13 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
   }), [409, 412]);
   const removeFile = (folder, name) => graph(at(folder, name), { method: 'DELETE' }, [403, 404]);
 
+  // An ordinary web address for the file, which works for about an hour without signing in.
+  const fileLink = async (folder, name) => {
+    const url = (await (await graph(at(folder, name))).json())['@microsoft.graph.downloadUrl'];
+    if (!/^https:\/\//.test(url || '')) throw fail('bad_answer');
+    return url;
+  };
+
   // What all family apps share, in the app registration's own folder in the person's OneDrive.
   // Abroad writes the Claude key there. Headspace only reads. '' when there is no key.
   async function claudeKey() {
@@ -223,7 +230,7 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
     save();
   }
 
-  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, readFile, hasFile, writeFile, removeFile, claudeKey, invite, openInvite, signOut };
+  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, readFile, hasFile, writeFile, removeFile, fileLink, claudeKey, invite, openInvite, signOut };
 }
 
 export function errorText(e) {
