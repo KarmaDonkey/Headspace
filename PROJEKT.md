@@ -80,13 +80,14 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 13. v1.11 Photos on notes, for receipts and letters (see "Photos"). Left out: pasting pictures, PDFs, text search
 14. v1.12 Street addresses open in Maps, named places are found in Maps, dates and alarms go to the calendar (see
     "Maps and calendar"). v1.13: a new way to the iPhone calendar
-    - v1.14, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
-      list (the user's idea). Swipe right to put a note there, left archives as now; the archive is the step before
-      deleting. A folded section above Archive, with a search box; alarms off; Move to list; no delete there.
-    - v1.15, design proposed 2026-12-31, not told to build yet: Look up a place with Claude. The person taps,
+    - v1.14, design proposed 2026-12-31, not told to build yet: Look up a place with Claude. The person taps,
       Claude searches the web, the person picks one of the candidates and then what to save (address, phone,
       opening hours, website). Saved as a folded row in the note with source and date. The area is a **fixed
       home town in Settings** (the user's choice), unless the note names another town. Nothing is searched before a tap.
+    - v1.15, design proposed 2026-12-31, not told to build yet: Memories, for notes to keep but not in the active
+      list (the user's idea). Swipe right to put a note there, left archives as now; the archive is the step before
+      deleting. A folded section above Archive, with a search box; alarms off; Move to list; no delete there.
+      Notes in Backspace never show there, nor in its search.
 15. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
     needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
     OpenAI and Gemini). Its storage and training terms are not checked yet.
@@ -244,7 +245,9 @@ Claude key.
   choice is kept on the device. Not shown on collapsed notes. The label always starts with the real site.
 - Photos on notes: 📎, thumbnails, full screen with zoom, Share and Remove
 - Tap text to edit; Edit mode for structure
-- Press and hold a heading to reorder, or drag it to the bottom to hide it in "Backspace"
+- Press and hold a heading to reorder, or drag it to the bottom to hide it in "Backspace".
+  Backspace is for what the user does not want others to see, so it is discreet on purpose: never show its notes,
+  titles or number anywhere else
   (double-tap the bottom bar to get it back)
 - Swipe left to archive; permanent delete from the archive
 - Sort by creation date or manually; collapsible items with countdown on the header
