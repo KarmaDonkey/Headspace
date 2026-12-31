@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // The parts do not depend on each other and run at the same time. One alone: PART=alarms node tests/family.browser.mjs
 const PART = process.env.PART;
 if (!PART) {
-  const codes = await Promise.all(['alarms', 'sharing', 'claude', 'list', 'photos'].map((part) => new Promise((done) => {
+  const codes = await Promise.all(['alarms', 'sharing', 'claude', 'list', 'photos', 'places'].map((part) => new Promise((done) => {
     let out = ''; const p = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, PART: part } });
     p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (c) => { console.log('== ' + part + '\n' + out.trim()); done(c); });
   })));
@@ -268,6 +268,21 @@ try {
   ok('the key can be shared with the family and taken back; never in exports or the personal file');
 
   const hist = card(phone, 'Dinner').locator('details'); await hist.locator('summary').click(); assert.match(await hist.innerText(), /^\s*History\s+Created [^\n]+\s+Last modified [^\n]+\s*$/); ok('History shows only created and last modified');
+  }
+  if (PART === 'places') {
+  const y = new Date().getFullYear() + 1, row = (t, s) => card(phone, t).locator('.step', { hasText: s }), menu = phone.locator('#linkmenu');
+  await note(phone, 'Dentist', 'Storgatan 12, 113 45 Stockholm\n15 jan ' + y + " kl 9\nIce cream at Kenny's Gelato");
+  const maps = await row('Dentist', 'Open in Maps').locator('a').getAttribute('href'); assert.match(maps, /^https:\/\/maps\.apple\.com\/\?q=Storgatan%2012/); assert.match(await row('Dentist', 'Find in Maps').innerText(), /Kenny's Gelato/); ok('an address opens in Maps, a named place can be found there');
+  assert.deepEqual(await phone.evaluate(() => [...document.querySelectorAll('#list>.card,#list>.card>*:not(button)')].filter((e) => e.offsetHeight % 32).map((e) => e.className)), []);
+  assert.equal(await phone.evaluate(() => new Date(Object.values(items).find((i) => i.title === 'Dentist').at).toString().slice(4, 21)), 'Jan 15 ' + y + ' 09:00'); assert.match(await card(phone, 'Dentist').locator('.time').innerText(), /09:00/); assert.equal(await phone.evaluate(() => make('Old 3 jan 2020 kl 9', '', false).at), 0); ok('a date and a time on the same line set the alarm on that day');
+  if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/q1.png' });
+  await row('Dentist', 'Add to calendar').locator('button').click(); assert.match(await menu.innerText(), /Dentist.*15 Jan.*09:00.*Storgatan/); assert.match(await menu.locator('a', { hasText: 'Google' }).getAttribute('href'), new RegExp('dates=' + y + '0115T090000')); if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/q2.png' });
+  await phone.evaluate(() => { navigator.canShare = () => true; navigator.share = async (d) => { window.sent = [d.files[0].name, d.files[0].type, await d.files[0].text()]; }; }); await menu.locator('button', { hasText: 'my calendar app' }).click(); await phone.waitForFunction(() => window.sent);
+  const sent = await phone.evaluate(() => window.sent); assert.equal(sent[0], 'event.ics'); assert.match(sent[1], /^text\/calendar/); assert.ok(sent[2].includes('SUMMARY:Dentist') && sent[2].includes('DTSTART:' + y + '0115T090000')); assert.equal(await menu.count(), 0); ok('a date goes to the calendar app, with title and address, or to Google or Outlook');
+  await phone.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Dentist'); it.at = new Date().setHours(0, 0, 0, 0) + 5 * 864e5 + 36e6; save(it); }); assert.equal(await row('Dentist', 'Add to calendar').count(), 2); ok('the alarm time can also go to the calendar');
+  await phone.click('#gear'); await phone.click('[data-links=text]'); await phone.click('#settingsDone'); assert.equal(await row('Dentist', 'Open in Maps').count(), 0); await card(phone, 'Dentist').locator('.link', { hasText: 'Storgatan' }).click(); assert.match(await menu.innerText(), /Open in Maps\s+Copy\s+Edit\s+Cancel/); await menu.locator('button', { hasText: 'Cancel' }).click();
+  await card(phone, 'Dentist').locator('.link', { hasText: '15 jan' }).click(); await menu.locator('button', { hasText: 'Add to calendar' }).click(); assert.match(await menu.innerText(), /Outlook/); await menu.locator('button', { hasText: 'Cancel' }).click(); assert.equal(await row('Dentist', 'Add to calendar').count(), 1);
+  await phone.click('#gear'); await phone.click('[data-links=""]'); await phone.click('[data-suggest=no]'); await phone.click('#settingsDone'); assert.equal(await card(phone, 'Dentist').locator('button.asLink,a.call').count(), 0); await phone.reload(); await phone.waitForFunction(() => od !== null); assert.equal(await card(phone, 'Dentist').locator('button.asLink,a.call').count(), 0); ok('in the text works too, and the suggestions can be turned off');
   }
   if (PART === 'photos') {
   const pics = () => [...nodes.values()].filter((x) => /^photo-/.test(x.name)).map((x) => x.drive + '/' + nodes.get(x.parent).name).sort(), P = (p, t) => p.evaluate((t) => (Object.values(items).find((i) => i.title === t) || {}).photos?.length || 0, t);
