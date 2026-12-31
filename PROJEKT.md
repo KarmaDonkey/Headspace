@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.8** (folded corner opens and closes a note), published 2026-12-30 after the user's yes.
+- **Live: v1.9** (save status at the bottom, Add closes by itself), published 2026-12-31 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -43,6 +43,10 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - **v1.8 (folded corner opens and closes a note, more room for the title), published 2026-12-30.**
   GitHub kept the Pages build queued for hours, so it was started again with a new commit on `main`.
   Not yet confirmed by the user. The corner on closed notes is the user's own sketch.
+- **v1.9 (save status in the strip at the bottom, Add closes by itself), published 2026-12-31.**
+  To check on a real iPhone: that the strip goes back
+  to the bottom after typing. The user's screenshot showed it pushed up as far as the page was scrolled;
+  it could not be reproduced in the simulated iPhone.
 - Claude sorting with a real key confirmed by the user 2026-12-30 (dictated Swedish text, two alarms).
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
@@ -62,7 +66,9 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 9. v1.7 Text on the lines, ⋯ instead of Edit, Save as is without a repeated title, Add says why
    Claude cannot sort
 10. v1.8 Folded corner instead of the triangle, alarm time and ⋯ further to the right
-11. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
+11. v1.9 Save status small and centred in the strip at the bottom (problems stay at the top), Add closes
+    when a note is saved, with Undo for 10 seconds (a tap on the message closes it)
+12. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
     needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
     OpenAI and Gemini). Its storage and training terms are not checked yet.
 

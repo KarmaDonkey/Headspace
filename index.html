@@ -76,7 +76,7 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #list .folded .head>button:not(.fold){display:none}
 .head{-webkit-touch-callout:none}.head,.head .live:not(:focus){-webkit-user-select:none;user-select:none}.head .live:focus{-webkit-user-select:text;user-select:text}
 .head{touch-action:pan-y}main{overflow-x:clip}
-#undobar{position:fixed;left:16px;right:16px;top:12px;margin:0 auto;max-width:480px;display:flex;justify-content:space-between;align-items:center;padding:6px 18px;border-radius:14px;background:#353241;color:#fff;z-index:8;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+#undobar{position:fixed;left:16px;right:16px;top:calc(12px + env(safe-area-inset-top));margin:0 auto;max-width:480px;display:flex;justify-content:space-between;align-items:center;padding:6px 18px;border-radius:14px;background:#353241;color:#fff;z-index:8;box-shadow:0 6px 20px rgba(0,0,0,.3)}
 #undobar button{border:0;background:none;color:#cbb8ff;font-weight:800;min-height:40px}
 #sorter{display:flex;justify-content:flex-end;gap:20px;height:32px;align-items:center}
 #sorter button{border:0;background:none;padding:0;min-height:32px;color:var(--dim);font-size:14px}#sorter button[aria-pressed=true]{color:var(--acc);font-weight:800}
@@ -90,9 +90,9 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 #sorter [aria-pressed=true][data-dir=new] .up,#sorter [aria-pressed=true][data-dir=old] .down{opacity:.3}
 #probe{position:fixed;inset:0;pointer-events:none;visibility:hidden}
 #sheet{padding-bottom:138px}
-#carpet{position:fixed;left:0;right:0;bottom:0;height:68px;box-sizing:border-box;padding-top:14px;z-index:5;display:flex;align-items:flex-start;justify-content:center;background:var(--bg);border-top:1px solid var(--line);touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
+#carpet{position:fixed;left:0;right:0;bottom:0;height:68px;box-sizing:border-box;padding-top:10px;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;background:var(--bg);border-top:1px solid var(--line);touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
 #carpet i{width:48px;height:5px;border-radius:3px;background:var(--line)}#carpet span{display:none;color:var(--acc);font-weight:700;font-size:14px}
-#carpet.on{height:110px;border-top:2px dashed var(--acc)}#carpet.on i{display:none}#carpet.on span{display:block}
+#carpet.on{height:110px;border-top:2px dashed var(--acc)}#carpet small{color:var(--dim);font-size:11px;line-height:14px}#carpet.on i,#carpet.on small{display:none}#carpet.on span{display:block}
 #carpet.over{background:#e6dcfb}body.dark #carpet.over{background:#342b52}
 #under{position:fixed;inset:0;z-index:8;background:var(--bg);color:var(--ink);padding:20px 18px;overflow:auto;text-align:left}
 #under h2{font-size:20px;margin:0 0 12px}.hid{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid var(--line);min-height:48px;overflow-wrap:anywhere}
@@ -134,7 +134,7 @@ body.dark .fold::after{background:#6a5a9e}
 <div id="sheet">
 <details class="card" id="add"><summary><b>➕ Add</b></summary>
  <textarea id="dump" rows="4" placeholder="Type, paste, or dictate with the keyboard mic"></textarea>
- <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="primary smart" id="sort" style="display:none">Sort it for me</button><button id="addList">Save as is</button><button id="photo" style="display:none">From photo</button><button id="undo" style="display:none">Undo</button></div>
+ <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="primary smart" id="sort" style="display:none">Sort it for me</button><button id="addList">Save as is</button><button id="photo" style="display:none">From photo</button></div>
  <input type="file" id="file" accept="image/*" hidden><div id="msg" class="dim" style="margin-top:6px"></div>
  <div class="dim" id="noSort" hidden></div>
  <div class="dim" style="margin-top:6px">When saved as is, the first line is the title and the rest are steps. "90 min" adds a timer, "at 7:00" or "kl 7" a reminder.</div>
@@ -145,7 +145,7 @@ body.dark .fold::after{background:#6a5a9e}
 </div>
 </main>
 <div id="probe" aria-hidden="true"></div>
-<div id="carpet" tabindex="0" role="button" aria-label="Hidden items, double tap to open"><i></i><span>Hide in Backspace</span></div>
+<div id="carpet" tabindex="0" role="button" aria-label="Hidden items, double tap to open"><i></i><small id="saved"></small><span>Hide in Backspace</span></div>
 <div id="settings" class="page" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" hidden>
 <header><div class="bar"><h1 id="settingsTitle" tabindex="-1">Settings</h1><button id="settingsDone">Done</button></div></header>
 <div class="lines">
@@ -193,9 +193,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="sync.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.8';
+const APP_VERSION='1.9';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.9','31 Dec 2026',['When everything is saved, a small line at the bottom says so. Problems are still shown at the top.','Add closes when a note is saved, and you can undo for a while.','The strip at the bottom goes back to its place after typing.']],
  ['1.8','30 Dec 2026',['More room for the title: tap the folded corner to open or close a note. The alarm time and ⋯ are further to the right.']],
  ['1.7','30 Dec 2026',['The text now stands on the lines, as when you write by hand.','⋯ instead of Edit, which leaves more room for the title.','Save as is no longer repeats the title as a step. A note without steps shows an empty one, ready to write in.','Add tells you what is missing when Claude cannot sort.']],
  ['1.6','29 Dec 2026',['Steps work like a normal bullet list: tap a step, write, and press Enter for a new one below. Enter on an empty step ends the list, and backspace on an empty step removes it.']],
@@ -237,7 +238,7 @@ const step=t=>({t,done:false,min:minutes(t),end:0,rang:false});
 function make(title,lines,note){const it={id:uid(),created:Date.now(),title,note:'',steps:[],at:clock(title),rang:false};
  if(note)it.note=lines;else{const l=lines.split('\n').map(s=>s.trim()).filter(Boolean);it.steps=(l.length?l:minutes(title)?[title]:[]).map(step); // a timer needs a step
  if(it.steps.length&&!l.length&&it.at)it.steps=[];l.forEach(s=>{if(!it.at)it.at=clock(s)})}return it}
-function add(){const l=$('dump').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!l.length)return;const it=make(l[0],l.slice(1).join('\n'),false);save(it);$('dump').value='';$('msg').textContent='Saved.'}
+function add(){const l=$('dump').value.split('\n').map(x=>x.trim()).filter(Boolean);if(!l.length)return;const it=make(l[0],l.slice(1).join('\n'),false);save(it);$('dump').value='';added([it.id],'Saved')}
 const drafts={},opened=new Set();let archiveOpen=false;
 const when=ts=>new Date(ts).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
@@ -363,8 +364,12 @@ function ringRow(it){if(!it.shared)return null;const now=Date.now(),next=[it.at,
  return r}
 function setText(id,v){const it=items[id];if(!it)return;it.note=v;save(it)}
 function archive(id){const it=items[id];if(!it)return;it.archived=Date.now();it.rang=true;it.steps.forEach(s=>s.end=0);save(it)}
-function undoBar(id){const old=$('undobar');if(old)old.remove();const o=el('div'),b=el('button','','Undo');o.id='undobar';o.setAttribute('role','status');
- b.onclick=()=>{o.remove();const it=items[id];if(!it)return;delete it.archived;save(it)};o.append(el('span','','Archived'),b);document.body.append(o);setTimeout(()=>o.remove(),6000)}
+// A short message with Undo at the top of the screen.
+function undoBar(text,undo,ms){const old=$('undobar');if(old)old.remove();const o=el('div'),b=el('button','','Undo');o.id='undobar';o.setAttribute('role','status');
+ o.onclick=()=>o.remove();b.onclick=undo;o.append(el('span','',text),b);document.body.append(o);setTimeout(()=>o.remove(),ms)}
+// Add closes when something is saved, unless there is still text in it. The new notes are open, so they can be checked.
+function added(ids,text){$('msg').textContent='';if(!$('dump').value.trim()){$('dump').blur();$('add').open=false}
+ const c=[...$('list').children].find(c=>c.dataset.id===ids[0]);if(c)c.scrollIntoView({block:'nearest'});undoBar(text,()=>ids.forEach(remove),10000)}
 // press and hold a heading to drag it, swipe it left to archive
 function gestures(h,c,id){h.onpointerdown=e=>{if(dragging||e.button>0||e.target.closest('button')||e.target===document.activeElement)return;
  const x=e.clientX,y=e.clientY,pid=e.pointerId;let mode='',dx=0;
@@ -383,7 +388,7 @@ function gestures(h,c,id){h.onpointerdown=e=>{if(dragging||e.button>0||e.target.
   if(!mode)return;const was=mode;setTimeout(()=>{h.removeEventListener('touchend',touch);mode=''},50);if(document.activeElement&&document.activeElement.isContentEditable)document.activeElement.blur();
   dragging=false;c.classList.remove('moving','swiping');c.style.transform='';
   if(was==='drag'){$('carpet').classList.remove('on','over');const it=items[id];
-   if(over&&!cancelled&&it){it.hidden=true;save(it)}else{if(order==='manual')keepOrder();render()}}else if(!cancelled&&-dx>c.offsetWidth*.35){archive(id);undoBar(id)}else render()}
+   if(over&&!cancelled&&it){it.hidden=true;save(it)}else{if(order==='manual')keepOrder();render()}}else if(!cancelled&&-dx>c.offsetWidth*.35){archive(id);undoBar('Archived',()=>{const it=items[id];if(!it)return;delete it.archived;save(it)},6000)}else render()}
  addEventListener('pointermove',move);addEventListener('pointerup',up);addEventListener('pointercancel',up);
  h.addEventListener('touchmove',touch,{passive:false});h.addEventListener('touchend',touch,{passive:false})};
  h.oncontextmenu=e=>{if(e.target!==document.activeElement)e.preventDefault()}}
@@ -397,8 +402,10 @@ function setOrder(v){order=v;if(v!=='manual')dateOrder=v;try{localStorage.setIte
  d.setAttribute('aria-label','Sort by date: '+(dateOrder==='new'?'newest first':'oldest first'));render()}
 document.querySelectorAll('#sorter button').forEach(b=>b.onclick=()=>setOrder(b.dataset.sort==='manual'?'manual':order==='manual'?dateOrder:order==='new'?'old':'new'));
 let visible=innerHeight,lastTap=0;
-function place(){$('carpet').style.bottom=Math.max(0,innerHeight-visible)+'px'}
-function measure(){const probe=$('probe');if(!window.IntersectionObserver)return;new IntersectionObserver((e,o)=>{const r=e[0].intersectionRect;if(r.height>200){visible=r.bottom;place()}o.disconnect()}).observe(probe)}
+// While someone types, the strip stays behind the keyboard. iOS can leave the page pushed up when the keyboard closes: `offsetTop` is how far.
+const typing=()=>{const a=document.activeElement;return !!a&&(a.isContentEditable||a.tagName==='TEXTAREA'||a.tagName==='INPUT'&&!/^(checkbox|file)$/.test(a.type))};
+function place(){const v=window.visualViewport,push=v&&Math.abs(v.scale-1)<.01?v.offsetTop:0;$('carpet').style.bottom=Math.max(0,innerHeight-visible)-push+'px'}
+function measure(){const probe=$('probe');if(!window.IntersectionObserver||typing())return;new IntersectionObserver((e,o)=>{const r=e[0].intersectionRect;if(r.height>200){visible=r.bottom;place()}o.disconnect()}).observe(probe)}
 function startCarpet(){measure();$('carpet').classList.add('on')}
 function under(){let o=$('under');if(!o){o=el('div');o.id='under';o.setAttribute('role','dialog');o.setAttribute('aria-label','Hidden items');document.body.append(o)}o.textContent='';
  const hidden=Object.values(items).filter(i=>i.hidden&&!i.archived);o.append(el('h2','','Backspace'));
@@ -409,24 +416,22 @@ function itemHistory(it){const d=el('details','dim');d.open=opened.has(it.id);d.
  d.append(el('div','note','Created '+when(it.created)),el('div','note','Last modified '+when(HeadspaceSync.modified(it))));return d}
 function phones(it){const text=[it.title,it.note,...it.steps.map(s=>s.t),...(it.log||[]).filter(e=>e.note).map(e=>e.text)].join('\n');
  return [...new Set((text.match(/(?<![\w-])(?:\+\d{1,3}|0)[\d ()-]{5,16}\d(?![\w-])/g)||[]).filter(n=>{const d=n.replace(/\D/g,'').length;return d>=7&&d<=15}))]}
-let last=[];
 const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 // Only what is typed under Add, or the chosen photo, is sent to Claude. Never other notes.
 async function sortIn(text,file){const now=new Date(),key=claudeKey();if(!key)return;$('msg').textContent='Claude is sorting. It can take a minute.';$('sort').disabled=$('photo').disabled=true;let ai=null;
  try{ai=await import('./ai.js');const image=file?await shrink(file).catch(()=>{throw new ai.AIError('bad_image')}):null;
-  const out=await ai.sortNotes({apiKey:key,text,image,now:now.toLocaleDateString('en-GB',{weekday:'long'})+' '+day(now)+' '+hm(now.getTime())});last=[];
+  const out=await ai.sortNotes({apiKey:key,text,image,now:now.toLocaleDateString('en-GB',{weekday:'long'})+' '+day(now)+' '+hm(now.getTime())}),last=[];
   for(const p of out){if(!p||!String(p.title||'').trim())continue;const it={id:uid(),created:Date.now(),title:String(p.title).trim(),note:String(p.note||''),steps:(Array.isArray(p.steps)?p.steps:[]).map(t=>String(t).trim()).filter(Boolean).map(step),at:0,rang:false};
    if(/^\d{1,2}:\d{2}$/.test(p.time||'')){const t=p.time.padStart(5,'0');let d=new Date((/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')?p.date:day(now))+'T'+t);if(!p.date&&d<=now)d.setDate(d.getDate()+1);if(d>now)it.at=d.getTime()}
    last.push(it.id);save(it)}
-  $('msg').textContent=last.length?'Added '+last.length+'. Check that times and numbers are right.':'Found nothing to add.';
-  if(last.length&&!file&&$('dump').value.trim()===text)$('dump').value='';$('undo').style.display=last.length?'':'none'}
+  if(!last.length)$('msg').textContent='Found nothing to add.';
+  else{if(!file&&$('dump').value.trim()===text)$('dump').value='';added(last,'Added '+last.length+'. Check the times.')}}
  catch(e){$('msg').textContent=ai?ai.friendlyError(e):'Could not load the Claude part of the app. Check the internet connection.'}
  $('sort').disabled=$('photo').disabled=false}
 // Large photos are made smaller before they are sent.
 async function shrink(file){const b=await createImageBitmap(file),k=Math.min(1,2000/Math.max(b.width,b.height)),c=el('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));
  c.getContext('2d').drawImage(b,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',.85);if(!url.startsWith('data:image/jpeg'))throw new Error('image');return{type:'image/jpeg',data:url.split(',')[1]}}
 $('sort').onclick=()=>{const t=$('dump').value.trim();if(t)sortIn(t)};
-$('undo').onclick=()=>{last.forEach(remove);last=[];$('undo').style.display='none';$('msg').textContent='Removed.'};
 $('photo').onclick=()=>$('file').click();
 $('file').onchange=()=>{const f=$('file').files[0];if(f)sortIn('',f);$('file').value=''};
 // ---- Alarms ----
@@ -479,10 +484,12 @@ addEventListener('pointerdown',()=>pressed=true,true);for(const n of ['pointerup
 function showCloud(){const t=$('status'),b=$('signin');
  const texts={off:'Saved on this device only.',syncing:'Saving to OneDrive…',ok:'Saved in your OneDrive '+(cloudAt?hm(cloudAt):'')+'.',waiting:'Will save to OneDrive when you finish editing.',
   offline:'Offline. Saved on this device, OneDrive is updated later.',expired:'Saved on this device. Sign in again to update OneDrive.',error:cloudMsg};
- t.textContent=(full?'This device is out of space, so the latest change is not saved here. ':'')+texts[cloud]+(cloud==='off'&&cloudMsg?' '+cloudMsg:'')+(cloud==='ok'&&famMsg&&famOn()?' Shared notes are not updated, see Settings.':'');
+ const quiet={syncing:texts.syncing,ok:'Saved in OneDrive '+(cloudAt?hm(cloudAt):''),waiting:'Will save when you finish editing',offline:'Offline. Saved on this device'},text=(full?'This device is out of space, so the latest change is not saved here. ':'')+texts[cloud]+(cloud==='off'&&cloudMsg?' '+cloudMsg:'')+(cloud==='ok'&&famMsg&&famOn()?' Shared notes are not updated, see Settings.':'');
+ // Problems at the top, everything else in the strip at the bottom.
+ const calm=quiet[cloud]&&!full&&!(cloud==='ok'&&famMsg&&famOn());t.textContent=calm?'':text;$('saved').textContent=calm?quiet[cloud]:'';
  b.hidden=!od||signedIn();b.textContent=cloud==='expired'?'Sign in again':'Sign in with Microsoft';
  for(const id of ['syncNow','signOut'])$(id).hidden=!signedIn();$('signin2').hidden=b.hidden;$('signin2').textContent=b.textContent;
- $('account').textContent=signedIn()?(od.cfg.account?'Signed in as '+od.cfg.account+'. ':'')+'Your notes are in the folder '+FOLDER+'. '+t.textContent:'Not signed in. Your notes are saved on this device only.';showFamily()}
+ $('account').textContent=signedIn()?(od.cfg.account?'Signed in as '+od.cfg.account+'. ':'')+'Your notes are in the folder '+FOLDER+'. '+text:'Not signed in. Your notes are saved on this device only.';showFamily()}
 const famOwner=()=>famOn()&&!!od&&!!od.cfg.folder&&od.cfg.folder.driveId.toLowerCase()===fam.ref.driveId.toLowerCase();
 function showFamily(){const on=famOn(),mine=famOwner(),n=Object.values(items).filter(i=>i.shared).length;
  $('famText').textContent=on?(mine?'The family folder is '+FAMFOLDER+' in your OneDrive. ':'You are in the family folder. ')+(n===1?'1 note is':n+' notes are')+' shared. To share a note, tap ⋯ on it. All other notes are private.'+(famMsg?' '+famMsg:'')+(mine?' To remove someone, change who has access to the folder in OneDrive.':'')
@@ -683,7 +690,8 @@ function importCopy(text){let data;try{data=JSON.parse(String(text).replace(/^\u
 $('importPasted').onclick=()=>{const t=$('importText').value;if(!t.trim()){say('Paste a copy first.');return}if(importCopy(t))$('importText').value=''};
 $('importFile').onclick=()=>$('importPick').click();
 $('importPick').onchange=async()=>{const f=$('importPick').files[0];if(!f)return;try{importCopy(await f.text())}catch(e){say('Could not read the file. Nothing was changed.')}$('importPick').value=''};
-measure();addEventListener('resize',measure);addEventListener('scroll',measure,{passive:true});
+measure();addEventListener('resize',measure);addEventListener('focusout',()=>{for(const ms of [50,350,900])setTimeout(measure,ms)});
+if(window.visualViewport)for(const n of ['resize','scroll'])visualViewport.addEventListener(n,measure);addEventListener('scroll',measure,{passive:true});
 render();showCloud();invited();startCloud();
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
