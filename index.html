@@ -108,6 +108,13 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 .page .acts{display:flex;gap:0 20px;flex-wrap:wrap}.page .acts button{padding:0}.page button[hidden],#family div[hidden]{display:none}
 #looks button,#linkset button{color:var(--dim)}#looks [aria-pressed=true],#linkset [aria-pressed=true]{color:var(--acc);font-weight:800;text-decoration:underline;text-underline-offset:4px}
 #versions ul{margin:0;padding-left:20px}
+#list .card .photos{display:flex;flex-wrap:wrap;gap:0 8px}
+#list .card button.thumb{width:56px;height:56px;margin:4px 0;padding:0;border-radius:8px;overflow:hidden;background:var(--line);line-height:56px;font-size:22px}.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+#viewer{position:fixed;inset:0;z-index:8;background:#000;color:#fff;display:flex;flex-direction:column;outline:0}
+#viewer .stage{flex:1;min-height:0;overflow:hidden;touch-action:none;display:flex;align-items:center;justify-content:center;text-align:center;padding:0;-webkit-user-select:none;user-select:none}
+#viewer img{max-width:100%;max-height:100%;transform-origin:0 0;-webkit-user-drag:none;-webkit-touch-callout:none}
+#viewer .bar{padding:calc(6px + env(safe-area-inset-top)) 18px 6px;min-height:56px}#viewer .bar:last-child{padding:6px 18px 34px}
+#viewer button{border:0;background:none;color:#cbb8ff;font-weight:700;min-width:44px;min-height:44px;padding:0 4px}#viewer button:disabled{opacity:.3}
 a.call{overflow-wrap:anywhere}.link{color:var(--acc);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 #linkmenu{position:fixed;inset:0;z-index:8;background:rgba(0,0,0,.35);display:flex;flex-direction:column;justify-content:flex-end}
 #linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
@@ -139,8 +146,8 @@ body.dark .fold::after{background:#6a5a9e}
 <div id="sheet">
 <details class="card" id="add"><summary><b>➕ Add</b></summary>
  <textarea id="dump" rows="4" placeholder="Type, paste, or dictate with the keyboard mic"></textarea>
- <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="primary smart" id="sort" style="display:none">Sort it for me</button><button id="addList">Save as is</button><button id="photo" style="display:none">From photo</button></div>
- <input type="file" id="file" accept="image/*" hidden><div id="msg" class="dim" style="margin-top:6px"></div>
+ <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><button class="primary smart" id="sort" style="display:none">Sort it for me</button><button id="addList">Save as is</button><button id="photo" style="display:none">Photo</button></div>
+ <input type="file" id="file" accept="image/*" multiple hidden><div id="msg" class="dim" style="margin-top:6px"></div>
  <div class="dim" id="noSort" hidden></div>
  <div class="dim" style="margin-top:6px">When saved as is, the first line is the title and the rest are steps. "90 min" adds a timer, "at 7:00" or "kl 7" a reminder.</div>
 </details>
@@ -185,7 +192,7 @@ body.dark .fold::after{background:#6a5a9e}
  <div class="acts"><button id="claudeLook">Look for the key again</button><button id="claudeShare"></button></div>
 </section>
 <section class="card" id="backup"><h2>Backup</h2>
- <div class="dim">Export everything, also archived and hidden items. The copy is not encrypted, so keep it somewhere private.</div>
+ <div class="dim">Export everything, also archived and hidden items. The copy is not encrypted, so keep it somewhere private. Photos are not in it: they stay in OneDrive.</div>
  <div class="acts"><button id="exportFile">Export to file</button><button id="exportText">Copy as text</button></div>
  <div class="dim">Import adds what is missing. Items you already have are left as they are.</div>
  <div class="acts"><button id="importFile">Import from file</button></div>
@@ -201,11 +208,13 @@ body.dark .fold::after{background:#6a5a9e}
 <div id="alert"><div id="alertText"></div><button id="ok">OK</button></div>
 <script src="sync.js"></script>
 <script src="links.js"></script>
+<script src="photos.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.10';
+const APP_VERSION='1.11';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.11','31 Dec 2026',['Photos: tap 📎 on a note, or Photo under Add, for receipts and letters.','Under Add you choose to keep the photo, to let Claude read it, or both. Nothing is sent to Claude unless you choose it.','Tap a photo to see it large, zoom, share or remove it. Photos are saved in your OneDrive, or in the family folder for shared notes.']],
  ['1.10','31 Dec 2026',['Web addresses and e-mail addresses work like phone numbers: a row under the text opens them.','Settings, Links: choose rows under the text, or links in the text that ask if you want to open, copy or edit.','Claude gives a web address a readable title.']],
  ['1.9','31 Dec 2026',['When everything is saved, a small line at the bottom says so. Problems are still shown at the top.','Add closes when a note is saved, and you can undo for a while.','The strip at the bottom goes back to its place after typing.']],
  ['1.8','30 Dec 2026',['More room for the title: tap the folded corner to open or close a note. The alarm time and ⋯ are further to the right.']],
@@ -219,7 +228,7 @@ const VERSIONS=[
  ['1.0','29 Dec 2026',['The first version outside Claude: works from the Home Screen and without internet.']]];
 const $=id=>document.getElementById(id);
 // All family apps share one address, so every key starts with the app's name.
-const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',claude:'headspace.claudeKey.v1'};
+const KEYS={data:'headspace.data.v1',order:'headspace.ui.order.v1',dateOrder:'headspace.ui.dateOrder.v1',theme:'headspace.ui.theme.v1',links:'headspace.ui.links.v1',deleted:'headspace.deleted.v1',cloud:'headspace.onedrive.v1',family:'headspace.family.v1',invite:'headspace.invite',photos:'headspace.photos.v1',claude:'headspace.claudeKey.v1'};
 // Copy what the first version saved under general names. The old keys are left as they are.
 (()=>{try{const old=localStorage.getItem('minnet');if(old===null||localStorage.getItem(KEYS.data)!==null)return;
  for(const k of ['order','dateOrder','theme']){const v=localStorage.getItem(k);if(v!==null)localStorage.setItem(KEYS[k],v)}
@@ -234,13 +243,13 @@ function local(){try{return JSON.parse(localStorage.getItem(KEYS.data)||'{}')}ca
 function backup(){try{localStorage.setItem(KEYS.family,JSON.stringify(fam));localStorage.setItem(KEYS.deleted,JSON.stringify(deleted));localStorage.setItem(KEYS.data,JSON.stringify(items));full=false}catch(e){full=true}return !full}
 function changed(){rev++;backup();render();showCloud();syncSoon()}
 const save=it=>{const old=saved[it.id];HeadspaceSync.stamp(old&&JSON.parse(old),it,Date.now());items[it.id]=it;saved[it.id]=JSON.stringify(it);changed()};
-const remove=id=>{const it=items[id];if(!it)return;const at=Math.max(Date.now(),HeadspaceSync.latest(it)+1);
+const remove=id=>{const it=items[id];if(!it)return;dropLater(it,photosOf(it));const at=Math.max(Date.now(),HeadspaceSync.latest(it)+1);
  if(it.shared)fam.deleted[id]=at;if(!it.shared||fam.pending[id])deleted[id]=at;delete fam.pending[id];delete items[id];delete saved[id];changed()};
 const famOn=()=>!!fam.ref&&!fam.ref.none;
 const myId=()=>od&&(od.cfg.accountId||od.cfg.lastAccountId)||'';
-function share(id){const it=items[id];if(!it||it.shared||!famOn())return;it.shared=true;it.by={id:myId(),name:od&&od.cfg.name||''};if(it.at||it.steps.some(s=>s.end))it.ring='yes';fam.pending[id]=1;save(it)}
+function share(id){const it=items[id];if(!it||it.shared||!famOn())return;it.shared=true;it.by={id:myId(),name:od&&od.cfg.name||''};if(it.at||it.steps.some(s=>s.end))it.ring='yes';fam.pending[id]=1;moveLater(it,false);save(it)}
 // The private copy gets a new id, so nothing written in it can ever end up in the family file by itself.
-function unshare(id){const old=items[id];if(!old||!old.shared)return;const it=HeadspaceSync.copy(old);delete it.shared;delete it.by;delete it.ring;it.id=uid();
+function unshare(id){const old=items[id];if(!old||!old.shared)return;const it=HeadspaceSync.copy(old);delete it.shared;delete it.by;delete it.ring;it.id=uid();moveLater(old,true);
  if(drafts[id]){drafts[it.id]=drafts[id];delete drafts[id]}
  const at=Math.max(Date.now(),HeadspaceSync.latest(old)+1);fam.deleted[id]=at;if(fam.pending[id])deleted[id]=at;delete fam.pending[id];delete items[id];delete saved[id];save(it)};
 function minutes(t){const m=t.match(/(\d+(?:[.,]\d+)?)\s*(timmar|timme|tim|hours|hour|hrs|hr|h|minuter|minutes|minute|minut|min)(?![a-zåäö])/i);if(!m)return 0;return parseFloat(m[1].replace(',','.'))*(/^(t|h)/i.test(m[2])?60:1)}
@@ -260,6 +269,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
  $('demo').style.display=ready&&!every.length?'block':'none';
  for(const it of all){if(editing[it.id]){const ec=editor(it);ec.dataset.id=it.id;box.append(ec);continue}const c=el('div','card'),h=el('div','head');c.dataset.id=it.id;h.append(live('b','',it.title,'Title',v=>setTitle(it.id,v),it.collapsed));
   if(it.at)h.append(el('span','time','⏰ '+(new Date(it.at).toDateString()===new Date().toDateString()?'':new Date(it.at).toLocaleDateString('en-GB',{weekday:'short'})+' ')+hm(it.at)));
+  if(it.collapsed&&photosOf(it).length){const f=el('span','time','📎 '+photosOf(it).length);f.setAttribute('role','img');f.setAttribute('aria-label',photosOf(it).length+' photos');h.append(f)}
   if(it.shared){const f=el('span','','👪');f.setAttribute('role','img');f.setAttribute('aria-label','Shared with the family');h.append(f)}
   gestures(h,c,it.id);const ed=el('button','edit','⋯');ed.setAttribute('aria-label','Edit '+it.title);ed.title='Edit';ed.onclick=()=>startEdit(it);h.append(ed);const fold=el('button','fold');fold.setAttribute('aria-label',(it.collapsed?'Expand ':'Collapse ')+it.title);fold.setAttribute('aria-expanded',!it.collapsed);
   fold.onclick=()=>{it.collapsed=!it.collapsed;save(it)};h.append(fold);
@@ -270,6 +280,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
   const bell=ringRow(it);if(bell)c.append(bell);
   if(it.note)c.append(live('div','note',it.note,'Text',v=>setText(it.id,v)));
   if(!linkStyle)for(const x of linksIn(it))c.append(linkRow(x));
+  if(photosOf(it).length){const r=el('div','photos');photosOf(it).forEach((p,i)=>r.append(thumbOf(it,p,i)));c.append(r)}
   it.steps.forEach(s=>{const r=stepRow(it.id,s);
    if(s.min&&!s.done){const t=el('button',s.end?'time':'',s.end?(s.end>Date.now()?left(s.end):'Done!'):'Start '+(s.min>=60?String(+(s.min/60).toFixed(2))+' h':s.min+' min'));
     if(s.end)t.dataset.end=s.end;t.onclick=e=>{e.preventDefault();s.end=s.end?0:Date.now()+s.min*60000;s.rang=false;if(s.end&&it.shared)it.ring='yes';save(it)};r.append(t)}
@@ -280,7 +291,7 @@ function render(){const a=document.activeElement;if(dragging||quiet||$('linkmenu
   const row=el('div','row'),inp=el('input'),add=el('button','pen','✍️');add.setAttribute('aria-label','Add note');add.title='Add note';inp.placeholder='Note, e.g. what they said';inp.value=drafts[it.id]||'';inp.dataset.draft=it.id;
   inp.oninput=()=>drafts[it.id]=inp.value;
   add.onclick=()=>{const t=inp.value.trim();if(!t){inp.focus();return}delete drafts[it.id];inp.value='';(it.log=it.log||[]).push({ts:Date.now(),text:t,note:true});save(it)};
-  inp.onkeydown=e=>{if(e.key==='Enter')add.onclick()};row.append(inp,add);c.append(row,itemHistory(it));
+  inp.onkeydown=e=>{if(e.key==='Enter')add.onclick()};const clip=el('button','pen','📎');clip.setAttribute('aria-label','Add a photo');clip.title='Add a photo';clip.onclick=()=>pick(it.id);row.append(inp,clip,add);c.append(row,itemHistory(it));
   box.append(c)}
  const old=every.filter(i=>i.archived).sort((a,b)=>b.archived-a.archived);
  if(old.length){const d=el('details','card');d.open=archiveOpen;d.ontoggle=()=>archiveOpen=d.open;d.append(el('summary','','Archive ('+old.length+')'));
@@ -381,7 +392,7 @@ function setText(id,v){const it=items[id];if(!it)return;it.note=v;save(it)}
 function archive(id){const it=items[id];if(!it)return;it.archived=Date.now();it.rang=true;it.steps.forEach(s=>s.end=0);save(it)}
 // A short message with Undo at the top of the screen.
 function undoBar(text,undo,ms){const old=$('undobar');if(old)old.remove();const o=el('div'),b=el('button','','Undo');o.id='undobar';o.setAttribute('role','status');
- o.onclick=()=>o.remove();b.onclick=undo;o.append(el('span','',text),b);document.body.append(o);setTimeout(()=>o.remove(),ms)}
+ o.onclick=()=>o.remove();b.onclick=undo;o.append(el('span','',text));if(undo)o.append(b);document.body.append(o);setTimeout(()=>o.remove(),ms)}
 // Add closes when something is saved, unless there is still text in it. The new notes are open, so they can be checked.
 function added(ids,text){$('msg').textContent='';if(!$('dump').value.trim()){$('dump').blur();$('add').open=false}
  const c=[...$('list').children].find(c=>c.dataset.id===ids[0]);if(c)c.scrollIntoView({block:'nearest'});undoBar(text,()=>ids.forEach(remove),10000)}
@@ -448,23 +459,107 @@ function ask(x,e,from){if($('linkmenu'))return;const o=el('div'),box=el('div','s
  o.onclick=k=>{if(k.target===o)close()};o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();close()}};
  box.append(el('div','what',x.text),go,copy,edit,no);o.append(box);document.body.append(o);box.focus({preventScroll:true})}
 const day=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-// Only what is typed under Add, or the chosen photo, is sent to Claude. Never other notes.
-async function sortIn(text,file){const now=new Date(),key=claudeKey();if(!key)return;$('msg').textContent='Claude is sorting. It can take a minute.';$('sort').disabled=$('photo').disabled=true;let ai=null;
- try{ai=await import('./ai.js');const image=file?await shrink(file).catch(()=>{throw new ai.AIError('bad_image')}):null;
-  const out=await ai.sortNotes({apiKey:key,text,image,now:now.toLocaleDateString('en-GB',{weekday:'long'})+' '+day(now)+' '+hm(now.getTime())}),last=[];
+// Only what is typed under Add, or photos chosen for it, is sent to Claude. Never other notes.
+// keep: the photos are also saved, with the first note, or as a note of their own if Claude cannot sort them.
+async function sortIn(text,files=[],keep){const now=new Date(),key=claudeKey();if(!key)return;$('msg').textContent='Claude is sorting. It can take a minute.';$('sort').disabled=$('photo').disabled=true;let ai=null,photos=null;
+ try{if(keep){try{photos=await takeIn(files)}catch(e){$('msg').textContent=NOPHOTO;return}}
+  ai=await import('./ai.js');const images=[];for(const f of files)images.push(await shrink(f).catch(()=>{throw new ai.AIError('bad_image')}));
+  const out=await ai.sortNotes({apiKey:key,text,images,kept:!!photos,now:now.toLocaleDateString('en-GB',{weekday:'long'})+' '+day(now)+' '+hm(now.getTime())}),last=[];
   for(const p of out){if(!p||!String(p.title||'').trim())continue;const it={id:uid(),created:Date.now(),title:String(p.title).trim(),note:String(p.note||''),steps:(Array.isArray(p.steps)?p.steps:[]).map(t=>String(t).trim()).filter(Boolean).map(step),at:0,rang:false};
    if(/^\d{1,2}:\d{2}$/.test(p.time||'')){const t=p.time.padStart(5,'0');let d=new Date((/^\d{4}-\d{2}-\d{2}$/.test(p.date||'')?p.date:day(now))+'T'+t);if(!p.date&&d<=now)d.setDate(d.getDate()+1);if(d>now)it.at=d.getTime()}
+   if(photos&&!last.length){it.photos=photos;queue(photos);photos=null}
    last.push(it.id);save(it)}
-  if(!last.length)$('msg').textContent='Found nothing to add.';
-  else{if(!file&&$('dump').value.trim()===text)$('dump').value='';added(last,'Added '+last.length+'. Check the times.')}}
- catch(e){$('msg').textContent=ai?ai.friendlyError(e):'Could not load the Claude part of the app. Check the internet connection.'}
- $('sort').disabled=$('photo').disabled=false}
+  if(!last.length)$('msg').textContent='Found nothing to add.'+(photos?alone(photos):'');
+  else{if(!files.length&&$('dump').value.trim()===text)$('dump').value='';added(last,'Added '+last.length+'. Check the times.')}}
+ catch(e){$('msg').textContent=ai?ai.friendlyError(e):'Could not load the Claude part of the app. Check the internet connection.';if(photos)$('msg').textContent+=alone(photos)}
+ finally{$('sort').disabled=$('photo').disabled=false}}
+const alone=photos=>{const it=make('Photo '+when(Date.now()),'',false);it.at=0;it.steps=[];it.photos=photos;queue(photos);save(it);return' The photo is saved as a note.'};
 // Large photos are made smaller before they are sent.
 async function shrink(file){const b=await createImageBitmap(file),k=Math.min(1,2000/Math.max(b.width,b.height)),c=el('canvas');c.width=Math.max(1,Math.round(b.width*k));c.height=Math.max(1,Math.round(b.height*k));
  c.getContext('2d').drawImage(b,0,0,c.width,c.height);const url=c.toDataURL('image/jpeg',.85);if(!url.startsWith('data:image/jpeg'))throw new Error('image');return{type:'image/jpeg',data:url.split(',')[1]}}
 $('sort').onclick=()=>{const t=$('dump').value.trim();if(t)sortIn(t)};
-$('photo').onclick=()=>$('file').click();
-$('file').onchange=()=>{const f=$('file').files[0];if(f)sortIn('',f);$('file').value=''};
+$('photo').onclick=()=>pick('');
+// ---- Photos (photos.js). Each one is a file next to the notes file: in the family folder for a shared note. ----
+// put: ids to make sure of in the folder where their note is. del: files to remove once the notes are saved.
+let jobs={put:[],del:[]},pickFor='',photoMsg='';try{const j=JSON.parse(localStorage.getItem(KEYS.photos));if(j&&Array.isArray(j.put)&&Array.isArray(j.del))jobs=j}catch(e){}
+const NOPHOTO='Could not read or save the photo. Try another one.',photosOf=it=>it.photos||[],photoFile=id=>'photo-'+id+'.jpg';
+const owner=id=>Object.values(items).find(i=>photosOf(i).some(p=>p.id===id)),canKeep=()=>!!od&&(signedIn()||!!od.cfg.expired);
+function keepJobs(){try{localStorage.setItem(KEYS.photos,JSON.stringify(jobs))}catch(e){}}
+function queue(list){jobs.put=[...new Set([...jobs.put,...list.map(p=>p.id)])];keepJobs()}
+function dropFrom(list,ref){for(const p of list)jobs.del.push({id:p.id,ref});keepJobs()}
+const famRef=()=>famOn()?{driveId:fam.ref.driveId,id:fam.ref.id}:null;
+function dropLater(it,list){if(!list.length)return;jobs.put=jobs.put.filter(id=>!list.some(p=>p.id===id));dropFrom(list,null);if(it.shared&&famOn())dropFrom(list,famRef())}
+// A note changes folder: the photos are copied there first, then removed where they were.
+function moveLater(it,home){const list=photosOf(it);if(!list.length)return;queue(list);dropFrom(list,home?famRef():null)}
+function pick(id){if(id&&!canKeep()){undoBar('Sign in with Microsoft to save photos.',null,6000);return}pickFor=id;$('file').value='';$('file').click()}
+$('file').onchange=()=>{const files=[...$('file').files];if(files.length)pickFor?attach(pickFor,files):chooseFor(files)};
+// Makes the photos small and saves them on this device. Returns what the note remembers.
+async function takeIn(files){const out=[];for(const f of files){const s=await HeadspacePhotos.shrink(f),id=uid()+Math.random().toString(36).slice(2,8);
+  await HeadspacePhotos.put({id,data:s.data,thumb:s.thumb,used:Date.now()});out.push({id,ts:Date.now()+out.length})}return out}
+async function attach(id,files){undoBar(files.length>1?'Saving the photos…':'Saving the photo…',null,60000);let list;try{list=await takeIn(files)}catch(e){undoBar(NOPHOTO,null,6000);return}
+ const it=items[id],b=$('undobar');if(b)b.remove();if(!it)return;it.photos=[...photosOf(it),...list];queue(list);save(it)}
+function chooseFor(files){const n=files.length,many=n>1,acts=[];
+ if(canKeep())acts.push([many?'Keep the photos':'Keep the photo',()=>keepNew(files)]);
+ if(claudeKey()){if(canKeep())acts.push(['Keep, and let Claude sort',()=>sortIn('',files,true)]);acts.push(['Let Claude sort, do not keep',()=>sortIn('',files)])}
+ const o=el('div'),box=el('div','sheet'),close=()=>o.remove();o.id='linkmenu';box.setAttribute('role','dialog');box.setAttribute('aria-modal','true');box.setAttribute('aria-label','What to do with the photo');box.tabIndex=-1;
+ box.append(el('div','what',(many?n+' photos.':'1 photo.')+(claudeKey()?' Nothing is sent to Claude unless you choose it.':'')));
+ for(const [t,f] of [...acts,['Cancel',()=>{}]]){const b=el('button','',t);b.onclick=()=>{close();f()};box.append(b)}
+ o.onclick=k=>{if(k.target===o)close()};o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();close()}};o.append(box);document.body.append(o);box.focus({preventScroll:true})}
+// What is written under Add becomes the text of the note.
+async function keepNew(files){$('msg').textContent='Saving…';let list;try{list=await takeIn(files)}catch(e){$('msg').textContent=NOPHOTO;return}
+ const l=$('dump').value.split('\n').map(x=>x.trim()).filter(Boolean),it=l.length?make(l[0],l.slice(1).join('\n'),false):make('Photo '+when(Date.now()),'',false);if(!l.length){it.at=0;it.steps=[]}
+ it.photos=list;queue(list);save(it);$('dump').value='';added([it.id],'Saved')}
+// The large picture: from this device, or else from OneDrive.
+async function bigPhoto(id){const rec=await HeadspacePhotos.get(id).catch(()=>null);if(rec&&rec.data){rec.used=Date.now();HeadspacePhotos.put(rec).catch(()=>{});return rec}
+ if(!signedIn())throw{code:'signed_out'};if(!od.cfg.folder)throw{code:'network'};
+ const it=owner(id),own=od.cfg.folder,where=!famOn()?[own]:it&&it.shared?[fam.ref,own]:[own,fam.ref];
+ for(const f of where){const data=await od.readFile(f,photoFile(id)).catch(e=>{if(e.status===403)return null;throw e});if(!data)continue;
+  const got={id,data,thumb:await HeadspacePhotos.thumb(data),used:Date.now()};await HeadspacePhotos.put(got).then(()=>HeadspacePhotos.trim(jobs.put)).catch(()=>{});return got}
+ throw{code:'gone'}}
+const thumbs=new Map(),missed=new Map();let line=Promise.resolve();
+const jpg=data=>new Blob([data],{type:'image/jpeg'});
+// Small pictures are fetched one at a time, and only for what is on the screen.
+const seen=new IntersectionObserver(list=>{for(const x of list)if(x.isIntersecting){seen.unobserve(x.target);const id=x.target.dataset.photo;line=line.then(()=>small(id)).catch(()=>{})}});
+async function small(id){if(!thumbs.has(id)){if(Date.now()-(missed.get(id)||0)<20000)return;
+  try{const rec=await HeadspacePhotos.get(id).catch(()=>null);thumbs.set(id,URL.createObjectURL(jpg(rec&&rec.thumb||(await bigPhoto(id)).thumb)));missed.delete(id)}catch(e){missed.set(id,Date.now());return}}
+ document.querySelectorAll('[data-photo="'+id+'"]').forEach(paint)}
+function paint(b){const url=thumbs.get(b.dataset.photo);if(!url)return;const i=el('img');i.src=url;i.alt='';b.replaceChildren(i)}
+function thumbOf(it,p,i){const b=el('button','thumb','🖼');b.dataset.photo=p.id;b.setAttribute('aria-label','Photo '+(i+1)+' of '+photosOf(it).length);b.onclick=()=>view(it.id,p.id);if(thumbs.has(p.id))paint(b);else seen.observe(b);return b}
+// Before the notes are saved: every new or moved photo is put where its note is.
+async function putPhotos(){photoMsg='';for(const id of [...jobs.put]){const it=owner(id);
+  try{if(it){const home=it.shared&&famOn()?fam.ref:od.cfg.folder,other=!famOn()?null:it.shared?od.cfg.folder:fam.ref,rec=await HeadspacePhotos.get(id).catch(()=>null);let data=rec&&rec.data;
+    if(!data&&!await od.hasFile(home,photoFile(id))&&other)data=await od.readFile(other,photoFile(id));
+    if(data)await od.writeFile(home,photoFile(id),data,'image/jpeg')}
+   jobs.put=jobs.put.filter(x=>x!==id);keepJobs()}
+  catch(e){if(e.code==='signed_out'||e.code==='network')throw e;photoMsg='A photo is not uploaded yet, and is only on this device. '+odText(e)}}}
+// After the notes are saved: removes files that no note there uses any more.
+async function dropPhotos(){for(const d of [...jobs.del]){const it=owner(d.id);if(jobs.put.includes(d.id)||it&&fam.pending[it.id])continue;
+  if(!(it&&!!it.shared===!!d.ref))try{await od.removeFile(d.ref||od.cfg.folder,photoFile(d.id));if(!it){await HeadspacePhotos.del(d.id).catch(()=>{});thumbs.delete(d.id)}}catch(e){if(e.code==='signed_out'||e.code==='network')return;continue}
+  jobs.del=jobs.del.filter(x=>x!==d);keepJobs()}}
+// ---- One photo in full screen: pinch or double tap to zoom ----
+function view(itemId,photoId){const o=el('div'),top=el('div','bar'),low=el('div','bar'),stage=el('div','stage'),count=el('span'),done=el('button','','Done'),send=el('button','','Share'),del=el('button','','Remove'),back=el('button','','‹'),next=el('button','','›');
+ let id=photoId,rec=null,url='',img=null,s=1,x=0,y=0;const from=document.activeElement,list=()=>items[itemId]?photosOf(items[itemId]):[];
+ const close=()=>{URL.revokeObjectURL(url);o.remove();const b=document.querySelector('[data-photo="'+id+'"]');if(b)b.focus({preventScroll:true});else if(from&&from.isConnected)from.focus({preventScroll:true})};
+ const place=()=>{if(!img)return;const W=stage.clientWidth,H=stage.clientHeight,l=img.offsetLeft-stage.offsetLeft,t=img.offsetTop-stage.offsetTop,w=img.offsetWidth*s,h=img.offsetHeight*s;
+  x=w<=W?(W-w)/2-l:Math.min(-l,Math.max(W-w-l,x));y=h<=H?(H-h)/2-t:Math.min(-t,Math.max(H-h-t,y));img.style.transform='translate('+x+'px,'+y+'px) scale('+s+')'};
+ const zoom=(to,cx,cy)=>{if(!img)return;const r=stage.getBoundingClientRect(),px=cx-r.left-(img.offsetLeft-stage.offsetLeft),py=cy-r.top-(img.offsetTop-stage.offsetTop);to=Math.min(8,Math.max(1,to));x=px-(px-x)*to/s;y=py-(py-y)*to/s;s=to;place()};
+ async function show(){const l=list(),i=l.findIndex(p=>p.id===id),mine=id;if(i<0){close();return}count.textContent=l.length>1?i+1+' of '+l.length:'';back.hidden=next.hidden=l.length<2;back.disabled=!i;next.disabled=i===l.length-1;
+  URL.revokeObjectURL(url);url='';img=null;rec=null;send.disabled=true;stage.textContent='Opening…';s=1;x=y=0;
+  try{const got=await bigPhoto(id);if(mine!==id||!o.isConnected)return;rec=got;url=URL.createObjectURL(jpg(got.data));const p=el('img');p.alt='Photo '+(i+1);p.src=url;await p.decode();if(mine!==id)return;img=p;stage.replaceChildren(p);send.disabled=false;place()}
+  catch(e){if(mine===id)stage.textContent=e.code==='gone'?'This photo is not in OneDrive. If it was added on another device, open Headspace there once.':e.code==='signed_out'?'Sign in with Microsoft to see this photo.':'Could not open the photo. Check the internet connection.'}}
+ const step=n=>{const l=list(),p=l[l.findIndex(q=>q.id===id)+n];if(p){id=p.id;show()}};back.onclick=()=>step(-1);next.onclick=()=>step(1);back.setAttribute('aria-label','Previous photo');next.setAttribute('aria-label','Next photo');
+ done.onclick=close;o.onkeydown=k=>{if(k.key==='Escape'){k.stopPropagation();close()}else if(k.key==='ArrowLeft')step(-1);else if(k.key==='ArrowRight')step(1)};
+ send.onclick=async()=>{const f=new File([jpg(rec.data)],'photo-'+day(new Date())+'.jpg',{type:'image/jpeg'});if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f]});return}catch(e){if(e.name==='AbortError')return}}
+  const a=el('a');a.href=url;a.download=f.name;a.click()};
+ del.onclick=()=>{const it=items[itemId];if(!it||!confirm('Remove this photo'+(it.shared?' for everyone in the family folder':'')+'?'))return;const l=list(),i=l.findIndex(p=>p.id===id),gone=l.filter(p=>p.id===id);
+  it.photos=l.filter(p=>p.id!==id);dropLater(it,gone);save(it);const p=it.photos&&(it.photos[i]||it.photos[i-1]);if(p){id=p.id;show()}else close()};
+ const at=new Map();let dist=0,tapped=0,moved=0;const mid=()=>{const [a,b]=[...at.values()];return b?{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}:{x:a.x,y:a.y,d:0}};
+ stage.onpointerdown=e=>{try{stage.setPointerCapture(e.pointerId)}catch(q){}if(!at.size)moved=0;at.set(e.pointerId,{x:e.clientX,y:e.clientY})};
+ stage.onpointermove=e=>{if(!at.has(e.pointerId))return;const a=mid();at.set(e.pointerId,{x:e.clientX,y:e.clientY});const b=mid();moved+=Math.hypot(b.x-a.x,b.y-a.y)+Math.abs(b.d-a.d);x+=b.x-a.x;y+=b.y-a.y;if(a.d&&b.d)zoom(s*b.d/a.d,b.x,b.y);else place()};
+ stage.onpointerup=stage.onpointercancel=e=>{if(!at.delete(e.pointerId)||e.type==='pointercancel'||at.size||moved>12){return}const n=Date.now();if(n-tapped<350){tapped=0;zoom(s>1?1:2.5,e.clientX,e.clientY)}else tapped=n};
+ stage.onwheel=e=>{e.preventDefault();zoom(s*Math.exp(-e.deltaY/300),e.clientX,e.clientY)};
+ o.id='viewer';o.tabIndex=-1;o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Photo');
+ top.append(count,done);low.append(del,back,next,send);o.append(top,stage,low);document.body.append(o);o.focus({preventScroll:true});show()}
 // ---- Alarms ----
 // Like a kitchen machine: three triads, three times over, then two triads and two beeps. Then quiet.
 const PAUSE=10,TRIAD=1.3,BEEP=.3,ROUNDS=[[3,3,3],[3,3,3],[3,3,3],[3,3,2]],ROUND_MS=(2*TRIAD+3*BEEP+PAUSE)*1000;
@@ -515,9 +610,9 @@ addEventListener('pointerdown',()=>pressed=true,true);for(const n of ['pointerup
 function showCloud(){const t=$('status'),b=$('signin');
  const texts={off:'Saved on this device only.',syncing:'Saving to OneDrive…',ok:'Saved in your OneDrive '+(cloudAt?hm(cloudAt):'')+'.',waiting:'Will save to OneDrive when you finish editing.',
   offline:'Offline. Saved on this device, OneDrive is updated later.',expired:'Saved on this device. Sign in again to update OneDrive.',error:cloudMsg};
- const quiet={syncing:texts.syncing,ok:'Saved in OneDrive '+(cloudAt?hm(cloudAt):''),waiting:'Will save when you finish editing',offline:'Offline. Saved on this device'},text=(full?'This device is out of space, so the latest change is not saved here. ':'')+texts[cloud]+(cloud==='off'&&cloudMsg?' '+cloudMsg:'')+(cloud==='ok'&&famMsg&&famOn()?' Shared notes are not updated, see Settings.':'');
+ const quiet={syncing:texts.syncing,ok:'Saved in OneDrive '+(cloudAt?hm(cloudAt):''),waiting:'Will save when you finish editing',offline:'Offline. Saved on this device'},text=(full?'This device is out of space, so the latest change is not saved here. ':'')+texts[cloud]+(cloud==='off'&&cloudMsg?' '+cloudMsg:'')+(cloud==='ok'&&famMsg&&famOn()?' Shared notes are not updated, see Settings.':'')+(cloud==='ok'&&photoMsg?' '+photoMsg:'');
  // Problems at the top, everything else in the strip at the bottom.
- const calm=quiet[cloud]&&!full&&!(cloud==='ok'&&famMsg&&famOn());t.textContent=calm?'':text;$('saved').textContent=calm?quiet[cloud]:'';
+ const calm=quiet[cloud]&&!full&&!(cloud==='ok'&&(famMsg&&famOn()||photoMsg));t.textContent=calm?'':text;$('saved').textContent=calm?quiet[cloud]:'';
  b.hidden=!od||signedIn();b.textContent=cloud==='expired'?'Sign in again':'Sign in with Microsoft';
  for(const id of ['syncNow','signOut'])$(id).hidden=!signedIn();$('signin2').hidden=b.hidden;$('signin2').textContent=b.textContent;
  $('account').textContent=signedIn()?(od.cfg.account?'Signed in as '+od.cfg.account+'. ':'')+'Your notes are in the folder '+FOLDER+'. '+text:'Not signed in. Your notes are saved on this device only.';showFamily()}
@@ -541,7 +636,7 @@ let justLeft={};
 function familyDoc(theirs){const out={};for(const it of [...Object.values(theirs?justLeft:{}),...Object.values(items)])if(it.shared||theirs&&theirs.items[it.id])out[it.id]=it;return{items:out,deleted:fam.deleted,claude:fam.claude}}
 // Changes family folder. Shared notes from the old one leave this device; they are still in that folder.
 function setRef(ref){const of=ref&&!ref.none?ref.driveId+'/'+ref.id:'';
- if(of!==fam.of){for(const it of Object.values(items))if(it.shared){if(fam.pending[it.id]){delete it.shared;delete it.by;saved[it.id]=JSON.stringify(it)}else{delete items[it.id];delete saved[it.id]}}
+ if(of!==fam.of){for(const it of Object.values(items))if(it.shared){if(fam.pending[it.id]){queue(photosOf(it));delete it.shared;delete it.by;saved[it.id]=JSON.stringify(it)}else{for(const p of photosOf(it))HeadspacePhotos.del(p.id).catch(()=>{});delete items[it.id];delete saved[it.id]}}
   fam={ref,of,deleted:{},views:{},pending:{}};F.known=null;F.rev=-1;famMsg=''}
  fam.ref=ref}
 function takePersonal(m){const now=Date.now(),moved=JSON.stringify(m.family)!==JSON.stringify(fam.ref);if(moved)setRef(m.family);
@@ -583,9 +678,9 @@ const keyMine=()=>!!fam.claude&&!!fam.claude.key&&fam.claude.by===myId();
 function shareKey(key){fam.claude={ts:Math.max(Date.now(),fam.claude?fam.claude.ts+1:0),...(key?{by:myId(),key}:{none:true})};changed()}
 async function lookForKey(){const k=await od.claudeKey();keyLooked=true;setOwnKey(k);if(famOn()&&keyMine()&&fam.claude.key!==k)shareKey(k)}
 function showClaude(){const key=claudeKey(),shared=famOn()&&fam.claude&&fam.claude.key;
- for(const id of ['sort','photo'])$(id).style.display=key?'':'none';
+ $('sort').style.display=key?'':'none';$('photo').style.display=key||canKeep()?'':'none';
  $('noSort').hidden=!!key||signedIn()&&!keyLooked;$('noSort').textContent=signedIn()?'Claude can sort this for you, but no Claude key was found. See Settings, Claude.':'Sign in with Microsoft to let Claude sort this for you.';
- $('claudeText').textContent=(key?'Claude can sort what you write or photograph under Add. '+(ownKey?'It uses the Claude key you saved in Abroad.':'It uses the key that is shared in the family folder.')+' Only that text or photo is sent to Claude, not your other notes.'
+ $('claudeText').textContent=(key?'Claude can sort what you write under Add, and photos when you choose that. '+(ownKey?'It uses the Claude key you saved in Abroad.':'It uses the key that is shared in the family folder.')+' Only that text or photo is sent to Claude, not your other notes.'
   :signedIn()?'No Claude key was found. Save one in Abroad, with the same Microsoft account, or ask the person with the family folder to share theirs.':'Sign in with Microsoft to use Claude for sorting.')+(shared&&keyMine()?' Your key is shared with the family.':'');
  $('claudeLook').hidden=!signedIn()||!!ownKey;$('claudeShare').hidden=!(famOn()&&ownKey&&(!shared||keyMine()));$('claudeShare').textContent=shared?'Stop sharing the key':'Let the family use my key'}
 $('claudeLook').onclick=async()=>{$('claudeText').textContent='Looking…';try{await lookForKey()}catch(e){showClaude();$('claudeText').textContent=odText(e)}};
@@ -599,17 +694,18 @@ async function sync(){if(!signedIn()||syncing)return;
   const c=od.cfg;
   if(c.lastAccountId&&c.lastAccountId!==c.accountId){
    if(Object.keys(items).length&&!confirm('This is another Microsoft account than last time. Add the private notes on this device to '+(c.account||'this account')+'?'+(famOn()?' Shared notes leave this device, but stay in the family folder.':''))){c.accountId=null;od.signOut();forget();setCloud('off');return}
-   setRef(null);commit(items);setOwnKey('');keyLooked=false}
+   setRef(null);jobs={put:[],del:[]};queue(Object.values(items).flatMap(photosOf));commit(items);setOwnKey('');keyLooked=false}
   c.lastAccountId=c.accountId;od.save();
   if(!keyLooked)await lookForKey().catch(e=>{if(e.code==='signed_out'||e.code==='network')throw e});
   if(!c.folder){c.folder=await od.ownFolder(FOLDER);od.save()}
+  if(jobs.put.length)await putPhotos();
   // The family file first: a shared note must be safe there before it leaves the personal file.
   const how=[];if(famOn())how.push(await syncFamily());
   const was=fam.of;how.push(await syncFile(P,c.folder,FILE,'personal',personalDoc,takePersonal));
   if(famOn()&&fam.of!==was)how.push(await syncFamily());
   if(how.includes('busy')){again=3000;setCloud('waiting')}
   else if(how.includes('again')){again=10000;setCloud('syncing')}
-  else{cloudAt=Date.now();setCloud('ok');if(P.rev!==rev||famOn()&&!famMsg&&F.rev!==rev)again=1500}
+  else{cloudAt=Date.now();setCloud('ok');if(P.rev!==rev||famOn()&&!famMsg&&F.rev!==rev||jobs.put.length&&!photoMsg)again=1500;else if(jobs.del.length&&!famMsg)await dropPhotos();if(missed.size)render()}
  }catch(e){forget();
   if(e.code==='signed_out')setCloud('expired');
   else{if(e.status===404&&od.cfg.folder){od.cfg.folder=null;od.save()}// the folder is gone: look for it again next time

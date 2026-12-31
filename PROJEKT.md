@@ -50,6 +50,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.11 (photos) is built on the branch `claude/bold-bardeen-zf84l9`, not published yet.** To check on a
+  real iPhone: taking a photo from the Home Screen app, pinch zoom, Share, and how Claude reads a real letter.
 - Claude sorting with a real key confirmed by the user 2026-12-30 (dictated Swedish text, two alarms).
 - **Build only when the user says so.** A yes to a design is not a go-ahead to build.
 - **Ask before building each step, and before every publish to `main`.**
@@ -72,7 +74,10 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 11. v1.9 Save status small and centred in the strip at the bottom (problems stay at the top), Add closes
     when a note is saved, with Undo for 10 seconds (a tap on the message closes it)
 12. v1.10 Web and e-mail addresses, Settings Links (Collected or In the text), readable titles from Claude
-13. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
+13. v1.11 Photos on notes, for receipts and letters (see "Photos"). Left out: pasting pictures, PDFs, text search
+14. Asked for by the user 2026-12-31, not designed yet: street addresses that open in maps, dates that make a
+    calendar event, and finding a place by name (address, phone, opening hours)
+15. Discussed, not decided: a record button. Claude takes no audio, so a speech-to-text service is
     needed. ElevenLabs Scribe is recommended (own key; answers calls from the app's address, as do
     OpenAI and Gemini). Its storage and training terms are not checked yet.
 
@@ -108,6 +113,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - `sync.js`: merge rules and which alarms are due, no network. Tests: `node --test` (`tests/sync.test.mjs`).
 - `tests/family.browser.mjs`: browser test of the family folder.
 - `onedrive.js`: Microsoft sign-in and file access, from Abroad but without `sharedWithMe`.
+- `links.js`: finds addresses in text. `photos.js`: photos on this device.
 - `ai.js`: the call to Claude, from Abroad. `vendor/`: Anthropic's SDK, bundled, with its license.
 - `manifest.json`, `icons/` (32, 180, 192, 512 px)
 - `localStorage`: `headspace.data.v1` and `headspace.ui.*.v1`. Data from the first version
@@ -165,6 +171,23 @@ Claude key.
   bound to a schema, fallback to another Claude model if the first declines.
 - Only the text under Add, or the photo (at most 2000 px), is sent. Never other notes.
 
+## Photos (v1.11)
+
+- **Each photo is a file of its own**, `photo-<id>.jpg`, next to the notes file: in `Headspace Personal`, or in
+  the family folder when the note is shared. The note only has `photos: [{ id, ts }]`. A photo is added or
+  removed (`gone`), never changed. `schema: 3` when a file has photos, so that older versions, which would
+  drop them, leave it alone.
+- **On the device** (`photos.js`, IndexedDB `headspace-photos`): a small picture of each photo seen, and the 60
+  large ones used last. Photos that are not uploaded yet always stay.
+- **`headspace.photos.v1`** holds what is left to do. `put`: make sure the photo is in the folder where its note
+  is (before the notes are saved). `del`: remove a file once the notes are saved and no note there uses it.
+  A photo that cannot be uploaded is told about at the top and never stops the notes from being saved.
+- Photos are drawn again as JPEG, at most about 1.1 MB. That also removes where the photo was taken.
+- Under Add the person chooses: keep, keep and let Claude sort, or let Claude sort without keeping. With several
+  notes from Claude the photos go with the first. If Claude cannot sort, the photos are kept as a note.
+- Not in the backup export. Known gap: a photo that someone else added in the last moment before a note was
+  made private or deleted can be left behind as a file in the family folder.
+
 ## Alarms (v1.4)
 
 - **Sound:** three triads, 10 seconds, three triads, 10 seconds, three triads, 10 seconds, two triads
@@ -193,6 +216,7 @@ Claude key.
 - Web addresses, e-mail addresses and phone numbers (`links.js`) get a row each under the text, or with
   Settings, Links, In the text: they are links where they stand, and a tap asks Open, Copy or Edit. The
   choice is kept on the device. Not shown on collapsed notes. The label always starts with the real site.
+- Photos on notes: 📎, thumbnails, full screen with zoom, Share and Remove
 - Tap text to edit; Edit mode for structure
 - Press and hold a heading to reorder, or drag it to the bottom to hide it in "Backspace"
   (double-tap the bottom bar to get it back)

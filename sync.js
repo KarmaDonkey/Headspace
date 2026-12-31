@@ -62,6 +62,12 @@
     for (const e of it.log) if (!goodId(e.id)) e.id = name('e', e.ts + (e.note ? 'n' : 'l') + e.text);
   }
 
+  // Photos: { id, ts }. The picture is a file of its own. A photo is added or removed, never changed.
+  function cleanPhotos(v) {
+    const seen = new Set();
+    return objects(v).filter((p) => goodId(p.id) && num(p.ts) > 0 && !seen.has(p.id) && seen.add(p.id)).map((p) => ({ id: p.id, ts: p.ts }));
+  }
+
   // A whole, safe item from saved or imported data. null when it cannot be one.
   function clean(p) {
     if (!p || typeof p !== 'object' || Array.isArray(p)) return null;
@@ -82,6 +88,7 @@
       }),
       m: clocks(p.m, ['born', ...FIELDS]), gone: stamps(p.gone)
     };
+    const photos = cleanPhotos(p.photos); if (photos.length) it.photos = photos;
     if (num(p.archived) > 0) it.archived = p.archived;
     if (p.hidden === true) it.hidden = true;
     if (p.collapsed === true) it.collapsed = true;
@@ -97,7 +104,7 @@
   const latestStep = (s) => Math.max(0, ...Object.values(s.m || {}));
   // Answering an alarm is not a change to the note, so it never brings back a deleted one.
   const latest = (it) => Math.max(it.created || 0, ...Object.entries(it.m || {}).filter(([k]) => k !== 'ack' && k !== 'ring').map(([, v]) => v), ...Object.values(it.gone || {}),
-    ...it.steps.map(latestStep), ...(it.log || []).map((e) => Math.max(e.ts || 0, e.u || 0)));
+    ...it.steps.map(latestStep), ...(it.log || []).map((e) => Math.max(e.ts || 0, e.u || 0)), ...(it.photos || []).map((p) => p.ts));
 
   // Marks what changed since prev (the item as it was last saved).
   function stamp(prev, it, now) {
@@ -117,6 +124,9 @@
     const here = new Set([...it.steps, ...it.log].map((x) => x.id));
     for (const o of prev.steps) if (!here.has(o.id)) it.gone[o.id] = Math.max(now, latestStep(o) + 1);
     for (const o of prev.log || []) if (!here.has(o.id)) it.gone[o.id] = Math.max(now, (o.u || o.ts || 0) + 1);
+    const left = new Set((it.photos || []).map((p) => p.id));
+    for (const o of prev.photos || []) if (!left.has(o.id)) it.gone[o.id] = Math.max(now, o.ts + 1);
+    if (it.photos && !it.photos.length) delete it.photos;
     return it;
   }
 
@@ -152,6 +162,8 @@
     const gone = join(a.gone, b.gone);
     out.steps = union(a.steps, b.steps, mergeStep).filter((s) => !(gone[s.id] >= latestStep(s) && gone[s.id]));
     out.log = union(a.log || [], b.log || [], mergeEntry).filter((e) => !(gone[e.id] >= (e.u || e.ts)));
+    const photos = union(a.photos || [], b.photos || [], (x, y) => (x.ts >= y.ts ? x : y)).filter((p) => !(gone[p.id] >= p.ts));
+    if (photos.length) out.photos = photos;
     out.m = join(a.m, b.m); out.gone = recent(gone, now);
     const by = [a.by, b.by].filter(Boolean).sort((x, y) => order(text(x), text(y)))[0];
     if (by) out.by = by;
@@ -164,6 +176,7 @@
     for (const f of FIELDS) if (it[f] !== undefined && it[f] !== false && !(family && VIEW.includes(f))) out[f] = it[f];
     out.steps = it.steps.map((s) => ({ id: s.id, p: s.p, t: s.t, done: s.done, min: s.min, end: s.end, m: join(s.m) })).sort((x, y) => x.p - y.p || order(x.id, y.id));
     out.log = (it.log || []).map((e) => Object.assign({ id: e.id, ts: e.ts, text: e.text }, e.note && { note: true }, e.u && { u: e.u })).sort((x, y) => x.ts - y.ts || order(x.id, y.id));
+    if ((it.photos || []).length) out.photos = it.photos.map((p) => ({ id: p.id, ts: p.ts })).sort((x, y) => x.ts - y.ts || order(x.id, y.id));
     out.m = join(it.m); out.gone = join(it.gone);
     if (family) { for (const f of VIEW) delete out.m[f]; if (it.by) out.by = { id: it.by.id, name: it.by.name }; }
     return out;
@@ -216,7 +229,7 @@
   function modified(it) {
     const own = Object.entries(it.m || {}).filter(([k]) => k !== 'born' && !VIEW.includes(k)).map(([, v]) => v);
     const log = (it.log || []).filter((e) => e.note || !/^(Hidden|Shown again)$/.test(e.text)).map((e) => Math.max(e.ts || 0, e.u || 0));
-    return Math.max(it.created || 0, ...own, ...Object.values(it.gone || {}), ...it.steps.map(latestStep), ...log);
+    return Math.max(it.created || 0, ...own, ...Object.values(it.gone || {}), ...it.steps.map(latestStep), ...(it.photos || []).map((p) => p.ts), ...log);
   }
 
   // a and b: { items: {id: item}, deleted: {id: time} }. Returns new objects.
@@ -235,9 +248,11 @@
   }
 
   // Schema 2: the personal file of someone with a family folder, or a family file with a shared Claude key.
+  // Schema 3: there are photos. An older app would drop them, so it must not touch the file.
   function toFile(doc, kind = 'personal') {
     const fam = kind === 'family', ref = fam ? null : cleanRef(doc.family), claude = fam ? cleanClaude(doc.claude) : null;
     const out = { app: 'headspace', kind, schema: ref || claude ? 2 : 1, items: Object.keys(doc.items).sort().map((id) => plain(doc.items[id], fam)), deleted: join(doc.deleted) };
+    if (out.items.some((it) => it.photos)) out.schema = 3;
     if (ref) { out.views = mergeViews(doc.views); out.family = ref; }
     if (claude) out.claude = claude;
     return out;
@@ -248,7 +263,7 @@
   function fromFile(data, kind = 'personal') {
     const fail = (code) => { const e = new Error(code); e.code = code; throw e; };
     if (!data || data.app !== 'headspace' || data.kind !== kind || !Array.isArray(data.items)) fail('bad_file');
-    if (data.schema !== 1 && data.schema !== 2) fail('newer_file');
+    if (![1, 2, 3].includes(data.schema)) fail('newer_file');
     const items = {}, views = {};
     for (const p of data.items) {
       const it = clean(p);
@@ -256,8 +271,8 @@
       delete it.shared; if (kind === 'family') look(it, null); else delete it.by;
       items[it.id] = it;
     }
-    const two = data.schema === 2, family = two && kind === 'personal' ? cleanRef(data.family) : null, claude = two && kind === 'family' ? cleanClaude(data.claude) : null;
-    if (two && !family && !claude) fail('bad_file');
+    const two = data.schema > 1, family = two && kind === 'personal' ? cleanRef(data.family) : null, claude = two && kind === 'family' ? cleanClaude(data.claude) : null;
+    if (data.schema === 2 && !family && !claude) fail('bad_file');
     if (family && data.views && typeof data.views === 'object') for (const [id, v] of Object.entries(data.views)) if (goodId(id) && v && typeof v === 'object') views[id] = viewOf(v);
     return { items, deleted: stamps(data.deleted), views, family, claude };
   }

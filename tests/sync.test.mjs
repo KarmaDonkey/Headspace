@@ -59,9 +59,9 @@ test('steps added at the same time are both kept, in the same order everywhere',
 test('files it does not understand are refused', () => {
   for (const f of [null, {}, [], { app: 'headspace', kind: 'personal', schema: 1 }, { app: 'headspace', kind: 'personal', schema: 1, items: [null] }, { app: 'headspace', kind: 'personal', schema: 1, items: [{ id: 'a"', title: 'x' }] }])
     assert.throws(() => S.fromFile(f), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 3, items: [] }), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 4, items: [] }), /newer_file/);
   assert.throws(() => S.fromFile({ app: 'headspace', kind: 'personal', schema: 2, items: [] }), /bad_file/);
-  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 3, items: [] }, 'family'), /newer_file/);
+  assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 4, items: [] }, 'family'), /newer_file/);
   assert.throws(() => S.fromFile({ app: 'headspace', kind: 'family', schema: 2, items: [] }, 'family'), /bad_file/);
   assert.throws(() => S.fromFile(S.toFile(doc(raw())), 'family'), /bad_file/);
 });
@@ -158,4 +158,18 @@ test('steps put in the middle keep their place on every device', () => {
   put(0, 'first'); put(1, 'last'); for (let i = 1; i <= 100; i++) put(i, 'n' + i); put(0, 'top');
   const want = ['top', 'first', ...Array.from({ length: 100 }, (_, i) => 'n' + (i + 1)), 'last'];
   const f = S.toFile({ items: { [a.id]: a }, deleted: {} }); assert.deepEqual(f.items[0].steps.map((s) => s.t), want);
+});
+
+test('photos: added on two devices, both stay; a removed one stays removed; the file gets schema 3', () => {
+  const a = edit(raw(), T + 1, (i) => { i.photos = [{ id: 'p1', ts: T + 1 }]; }), b = edit(raw(), T + 2, (i) => { i.photos = [{ id: 'p2', ts: T + 2 }]; });
+  const m = S.merge(doc(a), doc(b), T + 3); assert.deepEqual(m.items.a.photos.map((p) => p.id), ['p1', 'p2']);
+  const file = S.toFile(m); assert.equal(file.schema, 3); assert.deepEqual(S.fromFile(file).items.a.photos, m.items.a.photos); assert.ok(S.same(m, S.fromFile(file)));
+  const less = edit(m.items.a, T + 9, (i) => { i.photos = i.photos.filter((p) => p.id !== 'p1'); });
+  assert.deepEqual(S.merge(doc(less), m, T + 10).items.a.photos.map((p) => p.id), ['p2']);
+  const none = edit(less, T + 11, (i) => { i.photos = []; }), end = S.merge(doc(none), m, T + 12); assert.equal(end.items.a.photos, undefined); assert.equal(S.toFile(end).schema, 1);
+  assert.equal(S.toFile(m, 'family').schema, 3); assert.equal(S.latest(a), T + 1);
+});
+test('photos: a strange list is cleaned', () => {
+  assert.deepEqual(raw({ photos: [null, { id: '../x', ts: 5 }, { id: 'ok', ts: 5, z: 1 }, { id: 'ok', ts: 6 }, { id: 'q' }] }).photos, [{ id: 'ok', ts: 5 }]);
+  assert.equal(raw({ photos: 'x' }).photos, undefined);
 });
