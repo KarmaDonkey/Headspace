@@ -38,7 +38,7 @@ h1{margin:0;line-height:64px;font-size:24px}main>.dim,#status,.card .dim,.card .
 .card textarea{height:96px;display:block;resize:none;background-attachment:local}
 .card div[style]{margin-top:0!important}.row{margin:0}.note{margin:0}.note .dim{font-size:12px}
 
-main{padding:0 0 80px;background:none}
+main{padding:0;background:none}
 header{background:#fff;padding:14px 18px 12px;border-bottom:1px solid #d5d5da}
 header h1{line-height:36px}header .dim{line-height:20px}
 #sheet{min-height:100vh;padding:0 18px 64px;background:var(--rule)}
@@ -90,10 +90,11 @@ body.dark .frost{border-color:#7e93d6}body.dark .frost::before{mix-blend-mode:sc
 
 #sorter [aria-pressed=true][data-dir=new] .up,#sorter [aria-pressed=true][data-dir=old] .down{opacity:.3}
 #probe{position:fixed;inset:0;pointer-events:none;visibility:hidden}
-#sheet{padding-bottom:138px}
+#sheet{padding-bottom:218px}
 #carpet{position:fixed;left:0;right:0;bottom:0;height:68px;box-sizing:border-box;padding-top:10px;z-index:5;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;background:var(--bg);border-top:1px solid var(--line);touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
 #carpet i{width:48px;height:5px;border-radius:3px;background:var(--line)}#carpet span{display:none;color:var(--acc);font-weight:700;font-size:14px}
 #carpet.on{height:110px;border-top:2px dashed var(--acc)}#carpet small{color:var(--dim);font-size:11px;line-height:14px}#carpet.on i,#carpet.on small{display:none}#carpet.on span{display:block}
+#carpet{transition:background-color .2s,border-color .2s}#carpet i{transition:opacity .2s}#carpet.bare:not(.on){background:transparent;border-color:transparent}#carpet.bare i{opacity:0}#carpet.bare small{background:var(--bg);padding:0 6px}
 #carpet.over{background:#e6dcfb}body.dark #carpet.over{background:#342b52}
 #under{position:fixed;inset:0;z-index:8;background:var(--bg);color:var(--ink);padding:20px 18px;overflow:auto;text-align:left}
 #under h2{font-size:20px;margin:0 0 12px}.hid{display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:2px solid var(--line);min-height:48px;overflow-wrap:anywhere}
@@ -230,9 +231,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="shopping.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.19';
+const APP_VERSION='1.20';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.20','31 Dec 2026',['The lines continue to the bottom of the screen when there is nothing there. When a note goes on below, the bottom is white as before.']],
  ['1.19','31 Dec 2026',['Places you saved before: write about one again and tap 📍 to use its address, phone and opening hours, look it up again, or search for another one with the same name. It looks in the list, Archive and Memories.','Archive and Memories are on one row, and one is open at a time.']],
  ['1.18','31 Dec 2026',['Amounts in ordinary text are added up too: "Glass 50 kr, beer 10 kr" gets a row with 60 kr, also in notes. A tap puts the answer in the text.']],
  ['1.17','31 Dec 2026',['Memories: swipe a note to the right to keep it without having it in the list. You find it under Memories, above the archive, and can search there. Swiping left still archives.','The shopping list connects by itself when Shoppinglist is found on the device. + New shop writes in a shop that is not in the list.']],
@@ -480,7 +482,7 @@ document.querySelectorAll('#sorter button').forEach(b=>b.onclick=()=>setOrder(b.
 let visible=innerHeight,lastTap=0;
 // While someone types, the strip stays behind the keyboard. iOS can leave the page pushed up when the keyboard closes: `offsetTop` is how far.
 const typing=()=>{const a=document.activeElement;return !!a&&(a.isContentEditable||a.tagName==='TEXTAREA'||a.tagName==='INPUT'&&!/^(checkbox|file)$/.test(a.type))};
-function place(){const v=window.visualViewport,push=v&&Math.abs(v.scale-1)<.01?v.offsetTop:0;$('carpet').style.bottom=Math.max(0,innerHeight-visible)-push+'px'}
+function place(){const v=window.visualViewport,push=v&&Math.abs(v.scale-1)<.01?v.offsetTop:0;$('carpet').style.bottom=Math.max(0,innerHeight-visible)-push+'px';paper()}
 function measure(){const probe=$('probe');if(!window.IntersectionObserver||typing())return;new IntersectionObserver((e,o)=>{const r=e[0].intersectionRect;if(r.height>200){visible=r.bottom;place()}o.disconnect()}).observe(probe)}
 function startCarpet(){measure();$('carpet').classList.add('on')}
 function under(){let o=$('under');if(!o){o=el('div');o.id='under';o.setAttribute('role','dialog');o.setAttribute('aria-label','Hidden items');document.body.append(o)}o.textContent='';
@@ -1035,6 +1037,12 @@ document.addEventListener('focusin',e=>{const f=e.target;if(!f.matches('input:no
   background:'#fff',animationDelay:Math.random()*.6+'s'});o.append(p)}
  document.body.append(o);setTimeout(()=>o.remove(),1100)});
 document.addEventListener('focusout',()=>{if(frost)frost.remove()});
+// The strip at the bottom looks like empty paper, and white only when something goes on behind it. The page's own lines show through it.
+function paper(){const c=$('carpet'),top=c.getBoundingClientRect().top,ends=[$('add'),$('demo'),$('list').lastElementChild].filter(e=>e&&e.offsetHeight).map(e=>e.getBoundingClientRect().bottom),bare=!ends.some(y=>y>top+1),t=$('saved');
+ c.classList.toggle('bare',bare);if(!bare){t.style.transform='';return}
+ // The small text stands on a line, wherever the page is scrolled to.
+ const line=$('sheet').getBoundingClientRect().top+25,foot=top+c.clientTop+t.offsetTop+t.offsetHeight;let d=(((line-foot)%32)+32)%32;if(d>16)d-=32;t.style.transform='translateY('+d+'px)'}
+addEventListener('scroll',paper,{passive:true});addEventListener('resize',paper);{const o=new ResizeObserver(paper);for(const id of['list','add','saved','carpet'])o.observe($(id))}paper();
 $('carpet').onclick=()=>{const n=Date.now();if(n-lastTap<450){lastTap=0;under()}else lastTap=n};
 $('carpet').onkeydown=e=>{if(e.key==='Enter')under()};
 // ---- export and import ----
