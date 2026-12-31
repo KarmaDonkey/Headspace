@@ -66,3 +66,11 @@ test('kinds of places, such as a health centre', () => {
   for (const s of ['Tandläkaren den', 'veterinären sa vila', 'biblioteksbok']) assert.deepEqual(kinds(s), []);
   assert.deepEqual(kinds('Ring vårdcentralen'), ['find:vårdcentralen']);
 });
+
+test('a name that was written before: the same, only close, or something else', () => {
+  const { named, plain } = globalThis.HeadspaceLinks, is = (t, n, short) => { const m = named(t, n, short); return m && [m.text, m.sure]; };
+  for (const t of ['Kennys Gelato', "glass på Kenny's gelato idag", 'Kenny’s Gelato', 'kennys gelato']) assert.equal(is(t, "Kenny's Gelato")[1], true, t);
+  assert.deepEqual(is('Möte på Kenneth Gelato kl 9', 'Kennys Gelato'), ['Kenneth Gelato', false]); assert.deepEqual(is('Kenys Gelato', 'Kennys Gelato'), ['Kenys Gelato', false]); assert.deepEqual(is('Kennys', "Kenny's Gelato", true), ['Kennys', false]); assert.deepEqual(is('Handla på ICA', 'ICA'), ['ICA', true]);
+  for (const [t, n] of [['Kennys bil', 'Kennys Gelato'], ['Gelato', 'Kennys Gelato'], ['Umeå Bibliotek', 'Umeå Biltema'], ['Ersboda vårdcentral', 'Ersmarks vårdcentral'], ['stora huset', 'Stora Coop'], ['coopera', 'Coop'], ['en circle', 'Circle'], ['', 'X'], ['Kennys', "Kenny's Gelato"]]) assert.equal(is(t, n), null, t);
+  assert.equal(plain("Kenny's Gelato"), 'kenny gelato');
+});
