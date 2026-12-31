@@ -160,6 +160,24 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
     return { etag: (await res.json().catch(() => ({}))).eTag || null };
   }
 
+  // ---- Photos: one file each, never changed after it is written ----
+  const slow = () => ({ signal: AbortSignal.timeout(120000) });
+  // The file, or null when it is not there.
+  async function readFile(folder, name) {
+    const meta = await graph(at(folder, name), {}, [404]);
+    if (meta.status === 404) return null;
+    const url = (await meta.json())['@microsoft.graph.downloadUrl'];
+    const res = url ? await timed(url, slow()) : await graph(at(folder, name) + '/content', slow());
+    if (!res.ok) throw fail('graph_' + res.status, { status: res.status });
+    return res.arrayBuffer().catch(() => { throw fail('network'); });
+  }
+  const hasFile = async (folder, name) => (await graph(at(folder, name), {}, [404])).ok;
+  // A file that is already there is the same photo.
+  const writeFile = (folder, name, data, type) => graph(at(folder, name) + '/content', Object.assign(slow(), {
+    method: 'PUT', headers: { 'Content-Type': type, 'If-None-Match': '*' }, body: data
+  }), [409, 412]);
+  const removeFile = (folder, name) => graph(at(folder, name), { method: 'DELETE' }, [403, 404]);
+
   // What all family apps share, in the app registration's own folder in the person's OneDrive.
   // Abroad writes the Claude key there. Headspace only reads. '' when there is no key.
   async function claudeKey() {
@@ -205,7 +223,7 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
     save();
   }
 
-  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, claudeKey, invite, openInvite, signOut };
+  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, readFile, hasFile, writeFile, removeFile, claudeKey, invite, openInvite, signOut };
 }
 
 export function errorText(e) {
@@ -219,6 +237,7 @@ export function errorText(e) {
   if (/not_ready/.test(t)) return 'The family folder is empty. Ask the person who invited you to open Headspace once, then try again.';
   if (/no_access/.test(t)) return 'This Microsoft account cannot open the family folder. Check that the invitation was sent to the account you are signed in with, and open the e-mail from OneDrive once.';
   if (/not_invited/.test(t)) return 'OneDrive could not invite that address. Check it and try again.';
+  if (/graph_507/.test(t)) return 'Your OneDrive is full.';
   if (/network/.test(t)) return 'No contact with OneDrive. Your notes are saved on this device.';
   return 'Could not reach OneDrive (' + String((e && (e.code || e.error)) || 'unknown').slice(0, 60) + '). Your notes are saved on this device.';
 }

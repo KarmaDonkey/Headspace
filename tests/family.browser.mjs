@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 // The parts do not depend on each other and run at the same time. One alone: PART=alarms node tests/family.browser.mjs
 const PART = process.env.PART;
 if (!PART) {
-  const codes = await Promise.all(['alarms', 'sharing', 'claude', 'list'].map((part) => new Promise((done) => {
+  const codes = await Promise.all(['alarms', 'sharing', 'claude', 'list', 'photos'].map((part) => new Promise((done) => {
     let out = ''; const p = spawn(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, PART: part } });
     p.stdout.on('data', (d) => { out += d; }); p.stderr.on('data', (d) => { out += d; }); p.on('close', (c) => { console.log('== ' + part + '\n' + out.trim()); done(c); });
   })));
@@ -31,7 +31,8 @@ const nodes = new Map(); let n = 0, tick = 0;
 const add = (drive, parent, name, folder) => { const x = { id: drive + '!' + ++n, drive, parent, name, folder, etag: 'e' + ++tick, body: '' }; nodes.set(x.id, x); return x; };
 const roots = { DAD: add('DAD', null, 'root', true), KID: add('KID', null, 'root', true), OUT: add('OUT', null, 'root', true) };
 const child = (p, name) => [...nodes.values()].find((x) => x.parent === p.id && x.name === name);
-const invited = new Set(), granted = new Set(); let broken = false;
+const invited = new Set(), granted = new Set(); let broken = false, full507 = false;
+const localStorageHas = (s) => s.length > 60000 || /base64/.test(s);
 const may = (u, x) => { for (let y = x; y; y = nodes.get(y.parent)) if (y.drive === u || granted.has(u + y.id)) return true; return false; };
 const show = (x) => ({ id: x.id, name: x.name, eTag: x.etag, webUrl: 'https://onedrive.live.com/' + x.id, parentReference: { driveId: x.drive }, createdBy: { user: { displayName: x.drive === 'DAD' ? 'Dad' : 'Kid' } }, ...(x.folder && { folder: {} }) });
 function graph(u, method, path, headers, body) {
@@ -50,6 +51,7 @@ function graph(u, method, path, headers, body) {
     if (broken && f.name === 'Headspace') return [503, {}];
     rest = m[4]; at = m[3] ? child(f, m[3]) : f;
     if (m[3] && method === 'PUT') {
+      if (full507 && /^photo-/.test(m[3])) return [507, {}];
       if (at ? headers['if-match'] !== at.etag : headers['if-none-match'] !== '*') return [412, {}];
       at = at || add(f.drive, f.id, m[3], false); at.body = body; at.etag = 'e' + ++tick; return [200, show(at)];
     }
@@ -57,6 +59,7 @@ function graph(u, method, path, headers, body) {
   } else throw new Error('unknown call ' + method + ' ' + path);
   if (rest === '/children' && method === 'POST') { const b = JSON.parse(body); if (child(at, b.name)) return [409, {}]; return [201, show(add(u, at.id, b.name, true))]; }
   if (rest === '/invite') { const b = JSON.parse(body); assert.equal(b.requireSignIn, true); for (const r of b.recipients) invited.add(r.email + at.id); return [200, { value: [{ id: 'p' }] }]; }
+  if (method === 'DELETE') { nodes.delete(at.id); return [204, '']; }
   if (rest === '/content') return [200, at.body];
   return [200, show(at)];
 }
@@ -69,8 +72,8 @@ async function device(user) {
   await c.route('https://login.microsoftonline.com/**', (r) => r.fulfill({ status: 200, headers: cors, json: { access_token: user, refresh_token: user, expires_in: 3600 } }));
   await c.route('https://graph.microsoft.com/**', (r) => {
     const q = r.request(); if (q.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
-    const [status, b] = graph(user, q.method(), decodeURIComponent(q.url().slice('https://graph.microsoft.com/v1.0'.length)), q.headers(), q.postData());
-    return r.fulfill({ status, headers: cors, contentType: 'application/json', body: typeof b === 'string' ? b : JSON.stringify(b) });
+    const [status, b] = graph(user, q.method(), decodeURIComponent(q.url().slice('https://graph.microsoft.com/v1.0'.length)), q.headers(), /^image/.test(q.headers()['content-type'] || '') ? q.postDataBuffer() : q.postData());
+    return r.fulfill({ status, headers: cors, contentType: 'application/json', body: typeof b === 'string' || Buffer.isBuffer(b) ? b : JSON.stringify(b) });
   });
   await c.route('https://api.anthropic.com/**', (r) => {
     const q = r.request(), h = q.headers(), wide = { ...cors, 'access-control-allow-headers': h['access-control-request-headers'] || '*' };
@@ -251,7 +254,7 @@ try {
   assert.equal(await phone.evaluate(() => document.getElementById('add').open), false); assert.equal(await card(phone, 'Ring tandläkaren').locator('.step').first().isVisible(), true);
   await phone.click('#undobar button'); assert.ok(!(await titles(phone)).includes('Ring tandläkaren')); ok('Claude sorts text; only that text is sent; Add closes, the note is open; Undo works');
   answer = () => ({ items: [{ title: 'From the photo', steps: [], note: 'x', date: null, time: null }] });
-  await phone.setInputFiles('#file', { name: 'a.png', mimeType: 'image/png', buffer: await kid.screenshot() }); await phone.waitForFunction(() => Object.values(items).some((i) => i.title === 'From the photo'));
+  await phone.click('#photo').catch(() => {}); await phone.evaluate(() => { pickFor = ''; }); await phone.setInputFiles('#file', { name: 'a.png', mimeType: 'image/png', buffer: await kid.screenshot() }); await phone.locator('#linkmenu button', { hasText: 'do not keep' }).click(); await phone.waitForFunction(() => Object.values(items).some((i) => i.title === 'From the photo'));
   const pic = asked.at(-1).body.messages[0].content[0]; assert.equal(pic.source.media_type, 'image/jpeg'); assert.ok(Math.max(...await phone.evaluate(async (d) => { const b = await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + d)).blob()); return [b.width, b.height]; }, pic.source.data)) <= 2000);
   answer = () => ({ status: 401, error: { type: 'authentication_error', message: 'no' } }); await phone.evaluate(() => { document.getElementById('add').open = true; }); await phone.fill('#dump', 'keep me'); await phone.click('#sort'); await phone.waitForFunction(() => /not accepted/.test(document.getElementById('msg').textContent)); assert.equal(await phone.inputValue('#dump'), 'keep me'); assert.equal(await phone.evaluate(() => document.getElementById('add').open), true); await phone.fill('#dump', '');
   await phone.locator('#undobar span').click(); assert.equal(await phone.locator('#undobar').count(), 0); assert.ok((await titles(phone)).includes('From the photo'));
@@ -265,6 +268,45 @@ try {
   ok('the key can be shared with the family and taken back; never in exports or the personal file');
 
   const hist = card(phone, 'Dinner').locator('details'); await hist.locator('summary').click(); assert.match(await hist.innerText(), /^\s*History\s+Created [^\n]+\s+Last modified [^\n]+\s*$/); ok('History shows only created and last modified');
+  }
+  if (PART === 'photos') {
+  const pics = () => [...nodes.values()].filter((x) => /^photo-/.test(x.name)).map((x) => x.drive + '/' + nodes.get(x.parent).name).sort(), P = (p, t) => p.evaluate((t) => (Object.values(items).find((i) => i.title === t) || {}).photos?.length || 0, t);
+  const make = (w, h, color) => phone.evaluate(async ([w, h, color]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = '#fdfcf7'; x.fillRect(0, 0, w, h); for (let i = 0; i < 60000; i++) { x.fillStyle = 'hsl(' + Math.random() * 360 + ',30%,70%)'; x.fillRect(Math.random() * w, Math.random() * h, 9, 9); }
+    x.fillStyle = color; x.font = 'bold ' + h / 9 + 'px sans-serif'; for (let i = 1; i < 8; i++) x.fillText('Kvitto ' + i * 111 + ' kr', w / 12, i * h / 8); const u = c.toDataURL('image/jpeg', .95); return u.split(',')[1]; }, [w, h, color]).then((b) => Buffer.from(b, 'base64'));
+  const a = { name: 'a.jpg', mimeType: 'image/jpeg', buffer: await make(3000, 4000, '#223') }, b = { name: 'b.jpg', mimeType: 'image/jpeg', buffer: await make(800, 600, '#722') };
+  const clip = async (p, title, files) => { const [ch] = await Promise.all([p.waitForEvent('filechooser'), card(p, title).locator('button[aria-label="Add a photo"]').click()]); const n = await P(p, title); await ch.setFiles(files); await p.waitForFunction(([t, n]) => (Object.values(items).find((i) => i.title === t).photos || []).length > n, [title, n]); };
+  const box = () => phone.locator('#viewer'), painted = (p, title, n) => p.waitForFunction(([t, n]) => [...document.querySelectorAll('#list>.card')].some((c) => c.querySelector('.head b').textContent === t && c.querySelectorAll('.thumb img').length === n), [title, n]);
+  await note(phone, 'Receipt', 'x'); await clip(phone, 'Receipt', [a, b]); await painted(phone, 'Receipt', 2); await settle(phone);
+  assert.deepEqual(pics(), ['DAD/Headspace Personal', 'DAD/Headspace Personal']); const sizes = [...nodes.values()].filter((x) => /^photo-/.test(x.name)).map((x) => x.body.length); assert.ok(a.buffer.length > 1.5e6 && Math.max(...sizes) <= 1.1e6 && sizes.every((s) => s > 5000), 'sizes ' + sizes);
+  const doc = JSON.parse(file('DAD', 'headspace-personal.json')); assert.equal(doc.schema, 3); assert.ok(JSON.stringify(doc).length < 6000); assert.ok(!localStorageHas(await phone.evaluate(() => JSON.stringify(localStorage)))); ok('photos are made smaller and saved as files of their own, not in the notes');
+  await settle(pad); await painted(pad, 'Receipt', 2); ok('the photos show on the other device');
+  if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/p1.png' });
+  const rows = await phone.evaluate(() => [...document.querySelectorAll('#list>.card,#list>.card>*:not(button)')].filter((e) => e.offsetHeight % 32).map((e) => e.className)); assert.deepEqual(rows, []);
+  await card(phone, 'Receipt').locator('.thumb').first().click(); await box().locator('img').waitFor(); assert.match(await box().innerText(), /1 of 2/); if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/p2.png' });
+  const wide = () => box().locator('img').evaluate((i) => Math.round(i.getBoundingClientRect().width / i.offsetWidth * 10) / 10); assert.equal(await wide(), 1); await box().locator('.stage').dblclick({ position: { x: 100, y: 300 } }); assert.equal(await wide(), 2.5);
+  const cdp = await phone.context().newCDPSession(phone), touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  await box().locator('.stage').dblclick({ position: { x: 100, y: 300 } }); assert.equal(await wide(), 1); await touch('touchStart', [150, 300], [200, 300]); await touch('touchMove', [125, 300], [225, 300]); await touch('touchMove', [100, 300], [250, 300]); await touch('touchEnd'); assert.equal(await wide(), 3); ok('full screen, double tap and pinch zoom');
+  await box().locator('button[aria-label="Next photo"]').click(); await box().locator('img[alt="Photo 2"]').waitFor(); assert.equal(await wide(), 1); const [dl] = await Promise.all([phone.waitForEvent('download', { timeout: 1500 }).catch(() => null), phone.evaluate(() => { navigator.canShare = undefined; }).then(() => box().locator('button', { hasText: 'Share' }).click())]); assert.match(dl.suggestedFilename(), /^photo-.*\.jpg$/);
+  await box().locator('button', { hasText: 'Remove' }).click(); await box().locator('img[alt="Photo 1"]').waitFor(); await box().locator('button', { hasText: 'Done' }).click(); assert.equal(await box().count(), 0); assert.equal(await P(phone, 'Receipt'), 1);
+  await settle(phone); await settle(phone); assert.equal(pics().length, 1); await settle(pad); assert.equal(await P(pad, 'Receipt'), 1); ok('share or save a photo; remove one, also in OneDrive and on the other device');
+
+  await inEdit(pad, 'Receipt', 'Share with the family'); await settle(pad); await settle(pad); assert.deepEqual(pics(), ['DAD/Headspace']); assert.equal(JSON.parse(file('DAD', 'headspace-family.json')).schema, 3); await settle(kid); await painted(kid, 'Receipt', 1);
+  await clip(kid, 'Receipt', b); await settle(kid); assert.deepEqual(pics(), ['DAD/Headspace', 'DAD/Headspace']); await settle(phone); await painted(phone, 'Receipt', 2); ok('a shared note takes its photos to the family folder; the other person sees them and can add more');
+  await settle(pad); await inEdit(pad, 'Receipt', 'Make private'); await settle(pad); await settle(pad); assert.deepEqual(pics(), ['DAD/Headspace Personal', 'DAD/Headspace Personal']); await settle(phone); await settle(kid); assert.equal(await P(kid, 'Receipt'), 0); assert.equal(await P(phone, 'Receipt'), 2); ok('made private: the photos leave the family folder');
+  await phone.evaluate(() => { const it = Object.values(items).find((i) => i.title === 'Receipt'); it.collapsed = true; save(it); }); assert.match(await card(phone, 'Receipt').innerText(), /📎 2/);
+  if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/p3.png' });
+  await phone.evaluate(() => remove(Object.values(items).find((i) => i.title === 'Receipt').id)); await settle(phone); await settle(phone); assert.deepEqual(pics(), []); assert.deepEqual(await phone.evaluate(() => jobs), { put: [], del: [] }); ok('deleting the note removes its photos; nothing is left to do');
+
+  // Without internet: kept on the device, uploaded later. The rest of the notes still sync when a photo cannot be uploaded.
+  await note(phone, 'Offline', 'x'); await settle(phone); full507 = true; await clip(phone, 'Offline', b); await settle(phone); assert.match(await phone.textContent('#status'), /not uploaded yet.*full/); assert.ok(file('DAD', 'headspace-personal.json').includes('Offline')); full507 = false;
+  await phone.reload(); await phone.waitForFunction(() => od !== null); await settle(phone); await settle(phone); assert.equal(pics().length, 1); assert.equal(await phone.textContent('#status'), ''); ok('a photo that could not be uploaded waits on the device, and is uploaded later');
+
+  await phone.evaluate(() => { document.getElementById('add').open = true; }); await phone.waitForFunction(() => claudeKey()); const choose = async (label) => { const [ch] = await Promise.all([phone.waitForEvent('filechooser'), phone.click('#photo')]); await ch.setFiles([a, b]); if (process.env.SHOTS) await phone.screenshot({ path: process.env.SHOTS + '/p4.png' }); await phone.locator('#linkmenu button', { hasText: label }).click(); };
+  await phone.fill('#dump', 'Warranty\nkeep 3 years'); await choose('Keep the photos'); await phone.waitForFunction(() => Object.values(items).some((i) => i.title === 'Warranty')); assert.equal(await P(phone, 'Warranty'), 2); assert.equal(asked.length, 0); assert.equal(await phone.evaluate(() => document.getElementById('add').open), false); ok('Keep the photos: a new note, nothing is sent to Claude');
+  await phone.evaluate(() => { document.getElementById('add').open = true; }); answer = () => ({ items: [{ title: 'Bill from the power company', steps: ['Pay 450 kr by 15 January'], note: '', date: null, time: null }, { title: 'Second', steps: [], note: '', date: null, time: null }] }); await choose('Keep, and let'); await phone.waitForFunction(() => Object.values(items).some((i) => i.title === 'Second'));
+  assert.equal(await P(phone, 'Bill from the power company'), 2); assert.equal(await P(phone, 'Second'), 0); assert.equal(asked[0].body.messages[0].content.filter((c) => c.type === 'image').length, 2); assert.ok(JSON.stringify(asked[0].body.messages).includes('photo is kept'));
+  await phone.evaluate(() => { document.getElementById('add').open = true; }); answer = () => ({ status: 401, error: { type: 'authentication_error', message: 'no' } }); await choose('Keep, and let'); await phone.waitForFunction(() => /not accepted.*saved as a note/.test(document.getElementById('msg').textContent)); ok('Keep and sort: the photos go with the first note, and are kept if Claude cannot sort');
+  await settle(phone); await settle(phone); assert.equal(pics().length, 7); await phone.evaluate(() => remove(Object.values(items).find((i) => i.title === 'Second').id));
   }
   if (PART === 'sharing') {
 
