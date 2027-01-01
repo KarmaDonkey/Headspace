@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.20** (the bottom of the screen looks like empty paper), published 2026-12-31 after the user's yes.
+- **Live: v1.21** (Not my computer), published 2027-01-01 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,6 +50,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.21 (Not my computer), published 2027-01-01.** From "Nödåtkomst utan telefon" in projekt-nav. See its own section.
 - **v1.20, published 2026-12-31:** the strip that opens Backspace is meant to be a little hidden (the user), so it shows the
   page's lines, and is white only when a note goes on behind it (`paper` in index.html).
 - **v1.19 (places saved before, one row for Archive and Memories), published 2026-12-31.** The user's ideas.
@@ -279,6 +280,21 @@ Claude key.
 - Notes in Backspace never show there, nor in its search or number.
 - Files with kept notes have schema 5, so an older app does not touch them.
 - A swipe from the left edge of an iPhone screen may be taken as "back": start a bit in.
+
+## Not my computer (v1.21)
+
+For a borrowed computer. Chosen next to Sign in with Microsoft, or in Settings, OneDrive.
+
+- `guest` is read once at start from `sessionStorage` (`headspace.guest`), the only thing kept, for this tab, because it
+  has to live through the sign-in. All other storage goes through `store`, which is then the memory of the page. **New code
+  must use `store`, never `localStorage` directly.** Photos are in memory too (`HeadspacePhotos.forget`), and no service worker.
+- Microsoft always asks which account (`select_account`), as someone else may be signed in. A reload means signing in again.
+- Sign out saves what is left, empties the page, removes what Headspace has in the browser (`wipe`) and signs out of
+  Microsoft. Notes or a sign-in that were on the computer before are neither read nor removed, nor other apps' data.
+- A tab that is closed leaves no notes, but Microsoft can still be signed in. No page can sign out while it closes.
+- Off in this mode: Claude (the person's key is never fetched), export and import, calendar files, sharing a photo as a file,
+  inviting. A key that is shared with the family is part of the family file, so it is in memory but not used.
+- Signing out of Microsoft is only tested with a made-up sign-in page.
 
 ## Alarms (v1.4)
 
