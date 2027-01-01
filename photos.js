@@ -23,6 +23,12 @@
       t.oncomplete = () => done(r && r.result); t.onerror = t.onabort = () => no(t.error || new Error('photos'));
     });
   }
+  // On a borrowed computer: only in the memory of the page. Returns the same functions.
+  function forget() {
+    const all = new Map();
+    return Object.assign(globalThis.HeadspacePhotos, { get: async (id) => all.get(id), put: async (r) => { all.set(r.id, r); }, del: async (id) => { all.delete(id); }, trim: async () => {} });
+  }
+
   const get = (id) => run('readonly', (s) => s.get(id));
   const put = (rec) => run('readwrite', (s) => s.put(rec));
   const del = (id) => run('readwrite', (s) => s.delete(id));
@@ -59,5 +65,5 @@
     const b = await createImageBitmap(new Blob([data], { type: 'image/jpeg' }));
     try { return await jpeg(b, 180, 0.75); } finally { b.close(); }
   }
-  globalThis.HeadspacePhotos = { get, put, del, trim, shrink, thumb, jpeg };
+  globalThis.HeadspacePhotos = { get, put, del, trim, shrink, thumb, jpeg, forget };
 })();

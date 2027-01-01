@@ -12,10 +12,10 @@ const AUTHORITY = 'https://login.microsoftonline.com/consumers';
 const SCOPES = 'Files.ReadWrite.All offline_access User.Read';
 const GRAPH = 'https://graph.microsoft.com/v1.0';
 
-export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri }) {
-  const read = () => { try { return JSON.parse(localStorage.getItem(storeKey)) || {}; } catch (e) { return {}; } };
+export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri, store = localStorage }) {
+  const read = () => { try { return JSON.parse(store.getItem(storeKey)) || {}; } catch (e) { return {}; } };
   const cfg = Object.assign({ refreshToken: null, account: '', accountId: null, folder: null, expired: false, silentAt: 0 }, read());
-  const save = () => { try { localStorage.setItem(storeKey, JSON.stringify(cfg)); } catch (e) { /* kept in memory */ } };
+  const save = () => { try { store.setItem(storeKey, JSON.stringify(cfg)); } catch (e) { /* kept in memory */ } };
   let access = null, expiry = 0, renewing = null;
 
   const fail = (code, more) => Object.assign(new Error(code), { code }, more);
@@ -23,7 +23,8 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
   const b64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const random = (n) => b64(crypto.getRandomValues(new Uint8Array(n)));
 
-  async function startLogin(silent) {
+  // pick: always ask which account, and suggest none. For a borrowed computer, where someone else may be signed in.
+  async function startLogin(silent, pick) {
     if (silent) { cfg.silentAt = Date.now(); save(); }
     const verifier = random(48), state = random(18);
     const challenge = b64(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
@@ -32,7 +33,8 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
       client_id: clientId, response_type: 'code', redirect_uri: redirectUri, response_mode: 'query',
       scope: SCOPES, code_challenge: challenge, code_challenge_method: 'S256', state
     });
-    if (cfg.account.includes('@')) p.set('login_hint', cfg.account);
+    if (pick) p.set('prompt', 'select_account');
+    else if (cfg.account.includes('@')) p.set('login_hint', cfg.account);
     if (silent) p.set('prompt', 'none');
     location.assign(AUTHORITY + '/oauth2/v2.0/authorize?' + p);
   }
@@ -167,7 +169,7 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
     const meta = await graph(at(folder, name), {}, [404]);
     if (meta.status === 404) return null;
     const url = (await meta.json())['@microsoft.graph.downloadUrl'];
-    const res = url ? await timed(url, slow()) : await graph(at(folder, name) + '/content', slow());
+    const res = url ? await timed(url, Object.assign({ cache: 'no-store' }, slow())) : await graph(at(folder, name) + '/content', slow());
     if (!res.ok) throw fail('graph_' + res.status, { status: res.status });
     return res.arrayBuffer().catch(() => { throw fail('network'); });
   }
@@ -230,7 +232,10 @@ export function createOneDrive({ clientId, storeKey, sessionPrefix, redirectUri 
     save();
   }
 
-  return { cfg, save, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, readFile, hasFile, writeFile, removeFile, fileLink, claudeKey, invite, openInvite, signOut };
+  // Microsoft's own page, which signs the browser out and then opens the app again.
+  const signOutUrl = () => AUTHORITY + '/oauth2/v2.0/logout?' + new URLSearchParams({ post_logout_redirect_uri: redirectUri });
+
+  return { cfg, save, signOutUrl, signedIn: () => !!cfg.refreshToken, startLogin, handleRedirect, token, renewQuietly, whoAmI, ownFolder, readJson, writeJson, readFile, hasFile, writeFile, removeFile, fileLink, claudeKey, invite, openInvite, signOut };
 }
 
 export function errorText(e) {
