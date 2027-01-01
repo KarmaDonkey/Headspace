@@ -44,7 +44,22 @@
   const SOI = new RegExp("(?<![\\p{L}\\d])(?:\\d{1,5}(?:/\\d{1,4})? )?(?:\\p{Lu}\\p{L}+ ){0,2}Soi (?:\\d+|\\p{Lu}\\p{L}+(?: \\d+)?)(?:/\\d+)?(?:, " + CITY + '){0,2}', 'gu');
   // A place with a name: "på Kenny's Gelato", "at Clas Ohlson", "på ICA".
   const WORD = "\\p{Lu}[\\p{L}\\d'’&.-]*[\\p{L}\\d]", CHAIN = "ICA|Coop|Willys|Hemköp|Lidl|IKEA|Ikea|Systembolaget|Apoteket|Biltema|Jula|Elgiganten|Bauhaus|Hornbach|Rusta|McDonald[’']s|Starbucks|7-Eleven";
-  const NAMED = new RegExp("(?<=(?<![\\p{L}\\d])(?:på|till|från|vid|at|from) )(?!Christmas|Easter|New Year|Svt |SVT )(?:" + WORD + "(?: (?:(?:&|de|la|of) )?" + WORD + ")+|" + WORD + "['’]s|(?:" + CHAIN + ")(?![\\p{L}\\d]))", 'gu');
+  const NAMED = new RegExp("(?<=(?<![\\p{L}\\d])(?:[Pp]å|[Tt]ill|[Ff]rån|[Vv]id|[Aa]t|[Ff]rom) )(?!Christmas|Easter|New Year|Svt |SVT )(?:" + WORD + "(?: (?:(?:&|de|la|of) )?" + WORD + ")+|" + WORD + "['’]s|(?:" + CHAIN + ")(?![\\p{L}\\d]))", 'gu');
+
+  // "Restaurang Bombay Taj", also without a word such as "från" before it.
+  const VENUE = new RegExp("(?<![\\p{L}\\d])(?:[Rr]estaurang|[Rr]estaurant|[Cc]af[ée]|[Kk]af[ée]|[Pp]izzeria|[Hh]otell?|[Bb]istro|[Kk]onditori)(?: " + WORD + "){1,4}", 'gu');
+  // What may be a place, for the search field only: more is accepted, as the person sees it before anything is sent.
+  const NEAR = /(?<![\p{L}\d])(?:på|till|från|vid|hos|at|from) ((?:[\p{L}\d][\p{L}\d'’´`&.-]*)(?: [\p{L}\d&][\p{L}\d'’´`&.-]*){0,7})/giu;
+  const NOTNAME = /^(?:jobbet|skolan|mamma|pappa|mormor|morfar|farmor|farfar|hemma|mig|dig|oss|er|honom|henne|dem|alla|en|ett|den|det|de|min|mitt|mina|din|ditt|vår|vårt|the|a|an|my|me|you|us|him|her|them|home|work|school|mom|dad|både|måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag|morgonen|kvällen|lunch|middag|stan|\d.*)$/i;
+  const STOP = /^(?:kl|klockan|idag|ikväll|imorgon|imorron|i|och|för|med|när|innan|efter|som|om|till|från|på|vid|hos|at|from|to|on|in|and|for|with|when|before|after|today|tonight|tomorrow|är|ska|måndag|tisdag|onsdag|torsdag|fredag|lördag|söndag|\d+)$/i;
+  function guess(line) {
+    const out = [];
+    for (const m of line.matchAll(NEAR)) {
+      const w = m[1].split(' '), end = w.findIndex((x) => STOP.test(x)), name = (end < 0 ? w : w.slice(0, end)).slice(0, 4).join(' ').replace(/[.'’&-]+$/, '').trim();
+      if (name.length > 1 && !NOTNAME.test(name.split(' ')[0])) out.push(name);
+    }
+    return out;
+  }
 
   // A kind of place: "ring vårdcentralen", "från veterinären", "Ersboda vårdcentral", "Vårdcentralen Ålidhem".
   const SERVICE = '(?:[Vv]årdcentral|[Tt]andläkare|[Vv]eterinär|[Dd]jursjukhus|[Dd]jurklinik|[Ss]jukhus|[Aa]potek|[Oo]ptiker|[Bb]ilverkstad|[Ff]risör|[Bb]ibliotek|[Åå]tervinningscentral)(?:en|et|n)?(?!\\p{L})';
@@ -98,6 +113,7 @@
     }
     for (const m of left.matchAll(KIND)) take(m[0], m.index, { kind: 'find', href: map(m[0]), label: m[0] });
     for (const m of left.matchAll(NAMED)) if (!/^x+$/i.test(m[0])) take(m[0], m.index, { kind: 'find', href: map(m[0]), label: m[0] });
+    for (const m of left.matchAll(VENUE)) take(m[0], m.index, { kind: 'find', href: map(m[0]), label: m[0] });
     return out.sort((a, b) => a.index - b.index);
   }
   // Every address once, in the order they stand.
@@ -139,5 +155,5 @@
   }
   const google = (e) => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: e.title, dates: stamp(e.start, e.allDay) + '/' + stamp(e.end, e.allDay), ...(e.where && { location: e.where }) });
   const outlook = (e) => 'https://outlook.live.com/calendar/0/deeplink/compose?' + new URLSearchParams({ path: '/calendar/action/compose', rru: 'addevent', subject: e.title, startdt: dash(e.start, e.allDay), enddt: dash(e.end, e.allDay), ...(e.allDay && { allday: 'true' }), ...(e.where && { location: e.where }) });
-  globalThis.HeadspaceLinks = { map, find, unique, named, plain, event, ics, google, outlook };
+  globalThis.HeadspaceLinks = { map, find, guess, unique, named, plain, event, ics, google, outlook };
 })();

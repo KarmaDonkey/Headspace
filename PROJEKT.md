@@ -6,7 +6,7 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 
 ## Handover (2026-12-29)
 
-- **Live: v1.21** (Not my computer), published 2027-01-01 after the user's yes.
+- **Live: v1.22** (the name is filled in when looking up a place), published 2027-01-01 after the user's yes.
   Tested in a simulated iPhone only.
 - **Working with the user (Swedish in chat):** build only when told to ("bygg"), publish only
   after a yes to that version. Talking about a design, or a yes to it, is not a go-ahead. When
@@ -50,6 +50,8 @@ Read this first in a new chat about Headspace. Shared rules for all projects are
 - The strip at the bottom staying in place after typing (v1.9) is confirmed by the user's screenshot 2026-12-31.
 - **v1.10 (web and e-mail addresses), published 2026-12-31.** To check on a real iPhone: which browser a web address opens in from the Home Screen app, and
   the menu for links in the text. The new wording to Claude is not tested with a real key.
+- **v1.22, published 2027-01-01.** Look up a place, in the editor, has the name from the note (`mayBe`, `guess` in links.js). The
+  user writes "Från Bombay Taj", so a capital letter and no word for the kind of place must be enough.
 - **v1.21 (Not my computer), published 2027-01-01.** From "Nödåtkomst utan telefon" in projekt-nav. See its own section.
 - **v1.20, published 2026-12-31:** the strip that opens Backspace is meant to be a little hidden (the user), so it shows the
   page's lines, and is white only when a note goes on behind it (`paper` in index.html).
