@@ -74,3 +74,11 @@ test('a name that was written before: the same, only close, or something else', 
   for (const [t, n] of [['Kennys bil', 'Kennys Gelato'], ['Gelato', 'Kennys Gelato'], ['Umeå Bibliotek', 'Umeå Biltema'], ['Ersboda vårdcentral', 'Ersmarks vårdcentral'], ['stora huset', 'Stora Coop'], ['coopera', 'Coop'], ['en circle', 'Circle'], ['', 'X'], ['Kennys', "Kenny's Gelato"]]) assert.equal(is(t, n), null, t);
   assert.equal(plain("Kenny's Gelato"), 'kenny gelato');
 });
+
+test('a place at the start of a line, and what may be a place for the search field', () => {
+  const { guess } = globalThis.HeadspaceLinks, names = (t) => find(t).filter((x) => x.kind === 'find').map((x) => x.text);
+  for (const [t, n] of [['Från Bombay Taj', 'Bombay Taj'], ['från Bombay Taj', 'Bombay Taj'], ['Från Restaurang Bombay Taj', 'Restaurang Bombay Taj'], ['Boka Restaurang Bombay Taj', 'Restaurang Bombay Taj'], ["På Kenny's Gelato", "Kenny's Gelato"], ['Vid ICA', 'ICA'], ['Hotell Aurora i maj', 'Hotell Aurora']]) assert.deepEqual(names(t), [n], t);
+  for (const t of ['Från Mamma', 'På Måndag', 'Till jobbet', 'Beställ nummer 4: alu chop', 'restaurang ikväll']) assert.deepEqual(names(t), [], t);
+  assert.deepEqual(guess('mat från bombay taj ikväll kl 18'), ['bombay taj']); assert.deepEqual(guess('Från Taj'), ['Taj']);
+  for (const t of ['ring till mamma', 'Från jobbet', 'på måndag', 'Beställ raita', 'vid 18']) assert.deepEqual(guess(t), [], t);
+});
