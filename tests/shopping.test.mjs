@@ -30,3 +30,14 @@ test('someone else saves at the same time: read again, and nothing is lost', asy
   try { assert.deepEqual(await S.add(C, 'ICA', [{ t: 'kaffe' }], 'K', 1), ['Kaffe']); } finally { globalThis.fetch = old; }
   assert.equal(writes, 3); const t = row.data.activeTrip.stores[0].items.map((i) => i.t); assert.ok(t.includes('Ost') && t.includes('Kaffe'));
 });
+
+test('the phone number of a shop is only filled in when there is none', async () => {
+  for (const [a, b] of [['08-123 45 67', '08-123 45 67'], ['+46 (0)8-123 45 67', '+46 8-123 45 67'], ['08-12 34 56, 070-1 23 45 67', '08-12 34 56'], ['Tel. 090 12 34 56', '090 12 34 56'], ['', ''], ['none', ''], ['12', '']]) assert.equal(S.number(a), b);
+  const d = list(); assert.equal(S.put(d, 'ICA', [], 'K', '08-1').phone, undefined); assert.equal(d.activeTrip.stores[0].phone, '1');
+  const a = S.put(d, 'Bombay Taj', [{ t: 'raita' }], 'K', '08-123 45 67'); assert.ok(a.phone); assert.equal(a.length, 1); assert.equal(d.activeTrip.stores[1].phone, '08-123 45 67'); assert.deepEqual(S.storesOf(d).map((s) => s.phone), ['1', '08-123 45 67']);
+  // Another phone writes over ours: only the number is put back.
+  let row = { data: list(), updated_at: 'v1' }, writes = 0; row.data.activeTrip.stores[0].phone = ''; const old = globalThis.fetch;
+  globalThis.fetch = async (url, o) => { if (o.method !== 'PATCH') return Response.json([JSON.parse(JSON.stringify(row))]); row = { data: JSON.parse(o.body).data, updated_at: 'v' + ++writes }; if (writes === 1) delete row.data.activeTrip.stores[0].phone; return Response.json([{ id: 1 }]); };
+  try { const r = await S.add(C, 'ICA', [], 'K', 1, '08-123 45 67'); assert.equal(r.length, 0); assert.ok(r.phone); } finally { globalThis.fetch = old; }
+  assert.equal(writes, 2); assert.equal(row.data.activeTrip.stores[0].phone, '08-123 45 67');
+});

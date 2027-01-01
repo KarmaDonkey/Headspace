@@ -124,7 +124,7 @@ a.call{overflow-wrap:anywhere}a.call.wait{pointer-events:none;opacity:.6}#list .
 #linkmenu .sheet{background:var(--bg);border-radius:16px 16px 0 0;padding:12px 18px 34px;width:100%;max-width:520px;margin:0 auto;outline:0;max-height:80vh;overflow:auto}
 body:has(#linkmenu) #carpet{visibility:hidden}#linkmenu.form{justify-content:flex-start}#linkmenu.form .sheet{border-radius:0 0 16px 16px;padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
 #linkmenu label{display:block;color:var(--dim);font-size:13px;padding-top:8px}#linkmenu label.pick{display:flex;gap:12px;align-items:flex-start;color:var(--ink);font-size:16px;line-height:24px;padding:12px 0;border-top:1px solid var(--line);white-space:pre-line;overflow-wrap:anywhere}#linkmenu .pick input{width:20px;height:20px;margin:2px 0;flex:none}
-#linkmenu [hidden]{display:none!important}#linkmenu select{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}#linkmenu .pick.off{opacity:.5}
+#linkmenu [hidden]{display:none!important}#linkmenu select{width:100%;font-size:16px;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:0 10px}#linkmenu .pick.off{opacity:.5}#linkmenu .pick small{display:block;font-size:13px;line-height:18px;color:var(--dim)}
 #linkmenu input:not([type=checkbox]){width:100%;color:var(--ink);font-size:16px;min-height:44px}#linkmenu button small{display:block;font-weight:400;font-size:13px;color:var(--dim);line-height:18px}#linkmenu button.two{line-height:22px;padding:10px 0}
 #list .card .spot summary{line-height:32px;font-weight:700}#list .card .spot .line{line-height:32px;white-space:pre-line;overflow-wrap:anywhere}#list .card .spot .acts{display:flex;gap:24px;height:32px;margin:0}#list .card .spot .acts button{height:32px;min-height:32px;margin:0;padding:0;line-height:32px}
 #pickbar{position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top));z-index:8;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:12px 18px;border:0;border-radius:14px;background:#353241;color:#cbb8ff;font-weight:800;box-shadow:0 6px 20px rgba(0,0,0,.3)}
@@ -234,9 +234,10 @@ body.dark .fold::after{background:#6a5a9e}
 <script src="shopping.js"></script>
 <script>
 // Raise together with CACHE_NAME in sw.js on every change.
-const APP_VERSION='1.22';
+const APP_VERSION='1.23';
 // Newest first. Shown under Settings, About.
 const VERSIONS=[
+ ['1.23','1 Jan 2027',['The phone number of a shop or restaurant goes along to the shopping list, when it has none there. It comes from a place you have looked up, or you can look it up then.']],
  ['1.22','1 Jan 2027',['Look up a place fills in the name from your note. If there are more places in it, you can choose.','Places are found also when the line starts with the word: “Från Bombay Taj”. And after words such as Restaurang, Café and Hotell.']],
  ['1.21','1 Jan 2027',['Not my computer: sign in on a borrowed computer without leaving your notes there. Everything is read from and saved to OneDrive, and Sign out also signs you out of Microsoft.']],
  ['1.20','31 Dec 2026',['The lines continue to the bottom of the screen when there is nothing there. When a note goes on below, the bottom is white as before.']],
@@ -612,12 +613,21 @@ function showShop(){$('shopText').textContent=shopOn()?'Connected to Gemensam in
 const shopError=e=>({network:'No contact with the shopping list. Check the internet connection.',refused:'The shopping list did not accept the connection. Copy it again in Shoppinglist.',no_list:'The shopping list was not found. Open Shoppinglist and check that it is connected.',unknown_form:'The shopping list looks different from what Headspace knows. Nothing was changed.',busy:'Someone else is changing the shopping list right now. Try again.'}[e&&e.code]||'The shopping list did not answer as it should. Try again later.');
 // all: the person asked for it, so every open step counts, or else the lines of the text, or the title.
 function shopThings(it,all){const H=HeadspaceShopping,open=it.steps.filter(s=>!s.done).map(s=>s.t),lines=[...open,...(it.note||'').split('\n')].filter(l=>l.trim()&&!TOTAL.test(l)),titled=H.TITLE.test(it.title);
- let from=titled||all?(open.length?open:lines):lines.filter(l=>H.BUY.test(l));if(!from.length&&(all||H.BUY.test(it.title)))from=[it.title];
+ let from=titled||all?(open.length?open:lines):lines.filter(l=>H.BUY.test(l)); if(!from.length&&(all||H.BUY.test(it.title)))from=[it.title];
+ // "Från Bombay Taj" tells where, and is not a thing to buy.
+ const places=linksIn(it).filter(x=>x.kind==='find').map(x=>low(x.text));from=from.filter(l=>!places.includes(low(l).replace(/^(?:på|från|hos|vid|at|from) /,''))||low(l)===low(it.title));
  return from.map(H.thing).filter(Boolean)}
 const sentTo=it=>(it.log||[]).filter(e=>e.note&&e.text.startsWith(CART)).flatMap(e=>e.text.slice(e.text.indexOf(':')+1).split(',')).map(low);
 function shopRow(it){if(!suggest)return[];const sent=sentTo(it),left=shopThings(it).filter(t=>!sent.some(s=>s===low(t.t)||low(t.t).startsWith(s+' ')));if(!left.length)return[];
  const r=el('div','step'),b=el('button','asLink','🛒 Add to shopping list');b.onclick=()=>toShop(it.id);r.append(b);return[r]}
-async function toShop(id,all){const it=items[id];if(!it)return;const H=HeadspaceShopping,sent=sentTo(it),things=shopThings(it,all),copy=['Copy as a list',(b,close)=>navigator.clipboard.writeText(things.map(t=>t.t+(t.qty?', '+t.qty:'')).join('\n')).then(()=>{b.textContent='Copied';setTimeout(close,700)},()=>b.textContent='Could not copy'),'stay'];
+// Is the shop on the list the same as a saved place? 2: the same name, apart from a word such as Restaurang. 1: one name is in the other.
+function sameShop(shopName,p){const L=HeadspaceLinks,bare=n=>L.plain(n).split(' ').filter(w=>!/^(?:restaurang|restaurangen|restaurant|cafe|café|kafé|pizzeria|hotell|hotel|bistro|konditori|the)$/.test(w)).join(' ')||L.plain(n),a=bare(shopName);if(!a)return 0;
+ const names=[p.name,p.q].filter(Boolean);if(names.some(n=>bare(n)===a))return 2;return names.some(n=>{const x=L.named(n,shopName,true),y=L.named(shopName,n,true);return x&&x.sure||y&&y.sure})?1:0}
+// Saved phone numbers for a shop: [{ number, p, it, how }]. Those in the note itself first, then the best name, then the newest.
+function numbersFor(id,name){spots=null;const out=[];for(const {it,p} of savedSpots()){const number=HeadspaceShopping.number(p.phone),how=number?sameShop(name,p):0;if(how)out.push({number,p,it,how})}
+ out.sort((a,b)=>(b.it.id===id)-(a.it.id===id)||b.how-a.how);const digits=x=>x.number.replace(/\D/g,'');return out.filter((x,i)=>out.findIndex(y=>digits(y)===digits(x))===i).slice(0,3)}
+// back: what was chosen before the person went to look up a phone number.
+async function toShop(id,all,back){const it=items[id];if(!it)return;const H=HeadspaceShopping,sent=sentTo(it),things=shopThings(it,all),copy=['Copy as a list',(b,close)=>navigator.clipboard.writeText(things.map(t=>t.t+(t.qty?', '+t.qty:'')).join('\n')).then(()=>{b.textContent='Copied';setTimeout(close,700)},()=>b.textContent='Could not copy'),'stay'];
  if(!things.length){menu('There is nothing to buy in this note.',[]);return}
  if(!shopOn()&&!(shop&&shop.none)&&foundShop()){const bad=await autoShop();if(bad&&!shopOn()){menu(bad,[['Try again',()=>toShop(id,all)],copy]);return}}
  const found=shopOn()?null:foundShop();
@@ -629,18 +639,25 @@ async function toShop(id,all){const it=items[id];if(!it)return;const H=Headspace
  // The shop that is named in the note comes first, then the one used last.
  const text=[it.title,it.note,...it.steps.map(x=>x.t),...placesOf(it).map(p=>p.name)].join('\n'),named=n=>new RegExp('(?<![\\p{L}\\d])'+n.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?![\\p{L}\\d])','iu').test(text);
  let last='';try{last=store.getItem(KEYS.shopStore)||''}catch(e){}
- const known=stores.map(x=>x.name).sort((a,b)=>a.localeCompare(b,'sv')),said=(HeadspaceLinks.find(it.title).find(x=>x.kind==='find')||{}).text||'',hit=known.filter(named).sort((a,b)=>b.length-a.length)[0];
+ const known=stores.map(x=>x.name).sort((a,b)=>a.localeCompare(b,'sv')),spot=placesOf(it)[0],said=(HeadspaceLinks.find(it.title).find(x=>x.kind==='find')||{}).text||spot&&(spot.q||spot.name)||(linksIn(it).find(x=>x.kind==='find')||{}).text||'',hit=known.filter(named).sort((a,b)=>b.length-a.length)[0]||said&&known.find(n=>sameShop(n,{name:said})===2);
  if(!hit&&said&&!known.some(n=>low(n)===low(said)))known.unshift(H.tidy(said));
  const lab=el('label','','Shop'),pickShop=el('select'),other=el('input');for(const n of known){const o=el('option','',n);o.value=n;pickShop.append(o)}
  let fresh=!known.length;const swap=el('button','asLink');swap.type='button';
- pickShop.value=hit||(said?known.find(n=>low(n)===low(said)):known.find(n=>n===last))||known[0]||'';other.type='text';other.placeholder='Name of the shop';other.setAttribute('aria-label','Name of the shop');lab.append(pickShop);s.box.append(lab,other,swap);
- const box=el('div');s.box.append(box);let picks=[];const chosenStore=()=>fresh?other.value.trim():pickShop.value;
+ if(back&&known.some(n=>low(n)===low(back.name)))pickShop.value=known.find(n=>low(n)===low(back.name));else if(back){fresh=true;other.value=back.name}else pickShop.value=hit||(said?known.find(n=>low(n)===low(said)):known.find(n=>n===last))||known[0]||'';other.type='text';other.placeholder='Name of the shop';other.setAttribute('aria-label','Name of the shop');lab.append(pickShop);s.box.append(lab,other,swap);
+ const box=el('div'),tel=el('div');s.box.append(box,tel);let picks=[],nums=[];const chosenStore=()=>fresh?other.value.trim():pickShop.value;
  const show=()=>{const was=new Map(picks.filter(p=>!p.b.disabled).map(p=>[p.raw,p.b.checked]));lab.hidden=fresh;other.hidden=!fresh;s.o.classList.toggle('form',fresh);swap.textContent=fresh?'Choose from my shops':'+ New shop';swap.hidden=!known.length;const have=(stores.find(x=>low(x.name)===low(chosenStore()))||{items:[]}).items.map(low);box.textContent='';picks=[];
-  for(const t of things){const name=chosenStore()?H.without(t.t,chosenStore()):t.t,on=have.includes(low(name)),l=el('label','pick'+(on?' off':'')),b=el('input');b.type='checkbox';b.disabled=on;b.checked=!on&&(was.has(t)?was.get(t):!sent.includes(low(name)));l.append(b,el('span','',name+(t.qty?', '+t.qty:'')+(on?' (already on the list)':'')));box.append(l);picks.push({raw:t,b,t:name,qty:t.qty})}};
+  for(const t of things){const name=chosenStore()?H.without(t.t,chosenStore()):t.t,on=have.includes(low(name)),l=el('label','pick'+(on?' off':'')),b=el('input');b.type='checkbox';b.disabled=on;b.checked=!on&&(was.has(t)?was.get(t):back&&back.on.has(t.t)?back.on.get(t.t):!sent.includes(low(name)));l.append(b,el('span','',name+(t.qty?', '+t.qty:'')+(on?' (already on the list)':'')));box.append(l);picks.push({raw:t,b,t:name,qty:t.qty})}phones()};
+ // The phone number of the shop: never changed when there is one on the list.
+ function phones(){const n=chosenStore(),there=stores.find(x=>low(x.name)===low(n));tel.textContent='';nums=[];if(!n)return;if(there&&there.phone){tel.append(el('div','what','📞 '+there.phone+' is on the list.'));return}
+  const found=numbersFor(id,n),best=found.filter(x=>x.how===2),sure=best.length===1||best[0]&&best[0].it.id===id&&!(best[1]&&best[1].it.id===id)?best[0]:null;
+  for(const x of found){const l=el('label','pick'),b=el('input'),t=el('span','','📞 Also save the phone number: '),nr=el('span','',x.number);nr.style.whiteSpace='nowrap';t.append(nr);b.type='checkbox';b.checked=x===sure;b.onchange=()=>{if(b.checked)for(const y of nums)if(y.b!==b)y.b.checked=false};t.append(el('small','',[x.p.name,x.p.address,foundOn(x.p)].filter(Boolean).join(', ')));l.append(b,t);tel.append(l);nums.push({b,number:x.number})}
+  if(found.length||!claudeKey())return;const b=el('button','','🔎 Look up the phone number');b.style.color='var(--acc)';b.onclick=()=>{const on=new Map(picks.filter(p=>!p.b.disabled).map(p=>[p.raw.t,p.b.checked])),after=()=>toShop(id,all,{name:n,on}),now=items[id],p=now&&placesOf(now).find(p=>sameShop(n,p)===2);s.close();
+   if(p){const base={name:p.name,source:p.src};for(const [k] of PARTS)if(p[k])base[k]=p[k];lookUp(id,{name:p.name,near:p.address||town(),exact:true,update:p.id,base,after})}
+   else{const at=mayBe(now||it).find(x=>sameShop(n,x)===2);lookUp(id,{name:n,line:at?at.line:'',after})}};tel.append(b)}
  pickShop.onchange=other.oninput=show;swap.onclick=()=>{fresh=!fresh;show();if(fresh)other.focus()};show();
- s.button('Add',async b=>{const n=chosenStore(),go=picks.filter(p=>p.b.checked&&!p.b.disabled);if(!n){other.focus();return}if(!go.length)return;b.disabled=true;b.textContent='Adding…';
-  try{const added=await H.add(shop,n,go,(od&&od.cfg.name||'').split(' ')[0]||'Headspace');try{store.setItem(KEYS.shopStore,n)}catch(e){}s.close();const now=items[id];
-   if(added.length&&now){now.log=[...(now.log||[]),{ts:Date.now(),note:true,text:CART+'Added to '+H.tidy(n)+': '+added.join(', ')}];save(now)}undoBar(added.length?'Added '+added.length+' to '+H.tidy(n):'Already on the list',null,5000)}
+ s.button('Add',async b=>{const n=chosenStore(),go=picks.filter(p=>p.b.checked&&!p.b.disabled);if(!n){other.focus();return}const num=nums.find(x=>x.b.checked);if(!go.length&&!num)return;b.disabled=true;b.textContent='Adding…';
+  try{const added=await H.add(shop,n,go,(od&&od.cfg.name||'').split(' ')[0]||'Headspace',undefined,num?num.number:'');try{store.setItem(KEYS.shopStore,n)}catch(e){}s.close();const now=items[id];
+   if(added.length&&now){now.log=[...(now.log||[]),{ts:Date.now(),note:true,text:CART+'Added to '+H.tidy(n)+': '+added.join(', ')}];save(now)}undoBar(added.length?'Added '+added.length+' to '+H.tidy(n)+(added.phone?', with the phone number':''):added.phone?'Saved the phone number for '+H.tidy(n):'Already on the list',null,5000)}
   catch(e){b.disabled=false;b.textContent='Try again';msg.textContent=shopError(e)}});
  const msg=el('div','what');msg.setAttribute('role','status');s.box.append(msg);s.button(copy[0],b=>copy[1](b,s.close));s.button('Cancel',s.close)}
 $('shopOn').onclick=async()=>{const c=HeadspaceShopping.decode($('shopPaste').value);if(!c){$('shopMsg').textContent='That is not a connection from Shoppinglist. Tap Kopiera allt there, and paste it here.';return}
@@ -661,7 +678,7 @@ function mayBe(it){const H=HeadspaceLinks,lines=written(it),all=[...linksIn(it).
  const out=[];for(const x of all){const k=H.plain(x.name);if(k&&!known(it,x.name)&&!out.some(y=>{const o=H.plain(y.name);return o.includes(k)||k.includes(o)}))out.push(x)}return out.slice(0,4)}
 function askPlace(id,q){const s=sheet('Look up a place');if(!s)return;s.o.className='form';
  const put=(label,v,hint)=>{const l=el('label','',label),i=el('input');i.type='text';i.value=v||'';i.placeholder=hint;l.append(i);s.box.append(l);return i},name=put('Name',q.name,'E.g. Kenny\'s Gelato'),near=put(town()?'Near':'Your home town. It is saved in Settings.',q.near||town(),'E.g. Umeå');
- const go=()=>{const n=name.value.trim(),a=near.value.trim();if(!n||!a){(n?near:name).focus();return}if(!town())setTown(a);s.close();const from=[q,...(q.others||[])].find(x=>x.name===n);lookUp(id,{name:n,line:from&&from.line||'',near:a})};
+ const go=()=>{const n=name.value.trim(),a=near.value.trim();if(!n||!a){(n?near:name).focus();return}if(!town())setTown(a);s.close();const from=[q,...(q.others||[])].find(x=>x.name===n);lookUp(id,{name:n,line:from&&from.line||'',near:a,after:q.after})};
  name.onkeydown=near.onkeydown=k=>{if(k.key==='Enter'&&!k.isComposing){k.preventDefault();go()}};s.button('Look up',go);
  for(const x of q.others||[])if(x.name!==q.name)s.button('Or: '+x.name,()=>{name.value=x.name;go()});
  s.button('Cancel',s.close);if(!name.value)name.focus();else if(!near.value)near.focus()}
@@ -670,11 +687,13 @@ async function lookUp(id,q){const key=claudeKey();if(!key||!items[id])return;con
  try{ai=await import('./ai.js');out=await ai.findPlaces({apiKey:key,now:day(new Date()),name:q.name,line:q.line,near,exact:!!q.exact,signal:ctl.signal})}
  catch(e){if(ctl.signal.aborted)return;s.close();menu(ai?ai.friendlyError(e):'Could not load the Claude part of the app. Check the internet connection.',[['Try again',()=>lookUp(id,q)]]);return}
  if(ctl.signal.aborted)return;s.close();q={...q,near,cost:(q.cost||0)+out.cost};
- if(q.exact){const p=out.places[0];if(p)savePlace(id,q,{...q.base,...Object.fromEntries(Object.entries(p).filter(([,v])=>v))});else if(q.update)menu('Claude did not find '+q.name+' now. Nothing was changed.',[]);else savePlace(id,q,q.base,true);return}
+ if(q.exact){const p=out.places[0];if(p)savePlace(id,q,{...q.base,...Object.fromEntries(Object.entries(p).filter(([,v])=>v))});else if(q.update)menu('Claude did not find '+q.name+' now. Nothing was changed.',backTo(q));else savePlace(id,q,q.base,true);return}
  choose(id,q,out.places)}
+// Looking up started in the shopping list: go back there.
+const backTo=q=>q.after?[['Back to the shopping list',q.after]]:[];
 const two=(a,b)=>{const f=document.createDocumentFragment();f.append(a);if(b)f.append(el('small','',b));return f};
-function choose(id,q,list){const change=['Change the search',()=>askPlace(id,q)];if(!list.length){menu('Claude did not find '+q.name+' near '+q.near+'.',[change]);return}
- menu(list.length>1?'Which one do you mean?':'Is this the one?',[...list.map(p=>[two(p.name,p.address||p.web),()=>savePlace(id,q,p,false,list)]),[list.length>1?'None of these':'No, change the search',change[1]]]);
+function choose(id,q,list){const change=['Change the search',()=>askPlace(id,q)];if(!list.length){menu('Claude did not find '+q.name+' near '+q.near+'.',[change,...backTo(q)]);return}
+ menu(list.length>1?'Which one do you mean?':'Is this the one?',[...list.map(p=>[two(p.name,p.address||p.web),()=>savePlace(id,q,p,false,list)]),[list.length>1?'None of these':'No, change the search',change[1]],...backTo(q)]);
  document.querySelectorAll('#linkmenu button').forEach(b=>{if(b.querySelector('small'))b.className='two'})}
 const PARTS=[['address','🗺️ ','the address'],['phone','📞 ','the phone number'],['hours','🕒 ','the opening hours'],['web','🌐 ','the web page']];
 function savePlace(id,q,p,looked,list){const s=sheet(q.update?'Save the new details?':'What do you want to save?');if(!s)return;s.box.append(el('b','',p.name));const picks=[];
@@ -682,9 +701,9 @@ function savePlace(id,q,p,looked,list){const s=sheet(q.update?'Save the new deta
  const miss=PARTS.filter(([k])=>!p[k]).map(x=>x[2]);
  s.box.append(el('div','what',(miss.length?'Not found: '+miss.join(', ')+'. ':'')+(p.hours?'Opening hours can be wrong or change, for example on holidays. ':'')+'This cost about $'+Math.max(.01,q.cost||0).toFixed(2)+'.'));
  s.button('Save to the note',()=>{s.close();const it=items[id];if(!it)return;const old=q.update&&placesOf(it).find(x=>x.id===q.update),o={id:old?old.id:uid()+Math.random().toString(36).slice(2,8),ts:Math.max(Date.now(),old?old.ts+1:0),q:old&&old.q||q.first||q.name,name:p.name};
-  for(const [k,b] of picks)if(b.checked)o[k]=p[k];if(p.source||p.web)o.src=p.source||p.web;it.places=[...placesOf(it).filter(x=>x.id!==o.id),o];const v=HeadspaceSync.clean({id:it.id,title:'x',places:it.places});it.places=v.places||[];opened.add(o.id);save(it);undoBar('Saved '+p.name,null,4000)});
- if(miss.length&&!looked&&!q.exact)s.button('Look for what is missing',()=>{s.close();lookUp(id,{name:p.name,near:p.address||q.near,line:q.line,exact:true,base:p,first:q.name,cost:q.cost})});
- if(list)s.button('Back',()=>{s.close();choose(id,q,list)});s.button('Cancel',s.close)}
+  for(const [k,b] of picks)if(b.checked)o[k]=p[k];if(p.source||p.web)o.src=p.source||p.web;it.places=[...placesOf(it).filter(x=>x.id!==o.id),o];const v=HeadspaceSync.clean({id:it.id,title:'x',places:it.places});it.places=v.places||[];opened.add(o.id);save(it);undoBar('Saved '+p.name,null,4000);if(q.after)q.after()});
+ if(miss.length&&!looked&&!q.exact)s.button('Look for what is missing',()=>{s.close();lookUp(id,{name:p.name,near:p.address||q.near,line:q.line,exact:true,base:p,first:q.name,cost:q.cost,after:q.after})});
+ if(list)s.button('Back',()=>{s.close();choose(id,q,list)});for(const [t,f] of backTo(q))s.button(t,()=>{s.close();f()});s.button('Cancel',s.close)}
 function spotRow(it,p){const d=el('details','spot');d.open=opened.has(p.id);d.ontoggle=()=>d.open?opened.add(p.id):opened.delete(p.id);d.append(el('summary','','📍 '+p.name));
  const line=(...x)=>{const r=el('div','line');r.append(...x);d.append(r)};
  if(p.address)line(anchor({kind:'place',href:HeadspaceLinks.map(p.name+', '+p.address)},'🗺️ '+p.address));

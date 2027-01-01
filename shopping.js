@@ -1,6 +1,6 @@
 /*
   Headspace: puts things on the shared list ("Gemensam") in the app Shoppinglist, the way its other helpers do.
-  The list is one row in the person's own Supabase project: { activeTrip: { stores: [{ id, name, items }] }, archive, members, barcodes }.
+  The list is one row in the person's own Supabase project: { activeTrip: { stores: [{ id, name, items, phone }] }, archive, members, barcodes }.
   Everything in the row that is not ours is written back as it was. Shoppinglist works out the category itself.
 */
 (() => {
@@ -42,14 +42,20 @@
     if (!row.data || !row.data.activeTrip || !Array.isArray(row.data.activeTrip.stores)) throw fail('unknown_form');
     return row;
   }
-  const storesOf = (data) => data.activeTrip.stores.filter((s) => s && typeof s.name === 'string').map((s) => ({ name: s.name, items: (Array.isArray(s.items) ? s.items : []).filter((i) => i && !i.d).map((i) => String(i.t || '')) }));
+  const storesOf = (data) => data.activeTrip.stores.filter((s) => s && typeof s.name === 'string').map((s) => ({ name: s.name, phone: typeof s.phone === 'string' ? s.phone.trim() : '', items: (Array.isArray(s.items) ? s.items : []).filter((i) => i && !i.d).map((i) => String(i.t || '')) }));
 
+  // One number that Shoppinglist can call: it keeps only digits and +, so "+46 (0)8" has to lose its (0). '' when there is none.
+  function number(text) {
+    const t = String(text || '').replace(/\(0\)/g, '').split(/[,;/|\n]|\s(?:or|eller|och|and)\s/i).map((x) => x.replace(/[^\d+() -]/g, '').replace(/\s+/g, ' ').trim()).find((x) => { const n = x.replace(/\D/g, '').length; return n > 4 && n < 16; });
+    return t || '';
+  }
   // Puts the things in the data, and returns what was really added. The same thing twice is left out.
-  function put(data, store, things, by) {
+  // phone: saved for the shop only when it has none. Then .phone is true on what is returned.
+  function put(data, store, things, by, phone) {
     const stores = data.activeTrip.stores; let s = stores.find((x) => x && low(x.name) === low(store));
     if (!s) { s = { id: uid(), name: tidy(store), items: [], catOrder: [] }; stores.push(s); }
     if (!Array.isArray(s.items)) s.items = [];
-    const added = [];
+    const added = []; if (phone && !String(s.phone || '').trim()) { s.phone = phone; added.phone = true; }
     for (const t of things) {
       if (!tidy(t.t) || s.items.some((i) => i && !i.d && low(i.t) === low(t.t))) continue;
       const item = { id: uid(), t: tidy(t.t), qty: t.qty || null, by: by || null, d: false }, done = s.items.findIndex((i) => i && i.d);
@@ -58,10 +64,10 @@
     return added;
   }
   // The list is always saved whole. So it is written only if nobody changed it since it was read, or else read again.
-  async function write(c, store, things, by) {
+  async function write(c, store, things, by, phone) {
     for (let i = 0; i < 5; i++) {
-      const row = await read(c), added = put(row.data, store, things, by);
-      if (!added.length) return [];
+      const row = await read(c), added = put(row.data, store, things, by, phone);
+      if (!added.length && !added.phone) return added;
       const saved = await call(c, '&updated_at=eq.' + encodeURIComponent(row.updated_at) + '&select=id', {
         method: 'PATCH', headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' }, body: JSON.stringify({ data: row.data, updated_at: new Date().toISOString() }) });
       if (saved.length) return added;
@@ -70,16 +76,17 @@
     throw fail('busy');
   }
   // wait: a phone that was in the middle of a change can write over ours. So look once more after a moment.
-  async function add(c, store, things, by, wait = 2500) {
-    const added = await write(c, store, things, by);
-    if (added.length) {
+  async function add(c, store, things, by, wait = 2500, phone = '') {
+    const added = await write(c, store, things, by, phone);
+    if (added.length || added.phone) {
       await new Promise((r) => setTimeout(r, wait));
       try {
         const stores = (await read(c)).data.activeTrip.stores, there = new Set(stores.flatMap((s) => (s && s.items) || []).map((i) => i && i.id));
-        if (!added.some((i) => there.has(i.id))) await write(c, store, things, by);
+        const lost = added.length > 0 && !added.some((i) => there.has(i.id)), mine = stores.find((s) => s && low(s.name) === low(store));
+        if (lost || added.phone && !(mine && String(mine.phone || '').trim())) await write(c, store, lost ? things : [], by, added.phone ? phone : '');
       } catch (e) { /* it was saved; only the second look failed */ }
     }
-    return added.map((i) => i.t);
+    return Object.assign(added.map((i) => i.t), added.phone && { phone: true });
   }
 
   // ---- From a line in a note to a thing to buy ----
@@ -96,5 +103,5 @@
   // "Köp mjölk på ICA": the shop is not a part of the thing.
   const without = (t, store) => { const cut = low(t).lastIndexOf(low(store)); return cut > 0 && cut + low(store).length === low(t).length && /\s(?:på|hos|från|i|at|from)\s$/i.test(t.slice(0, cut)) ? t.slice(0, cut).replace(/\s\S+\s$/, '') : t; };
 
-  globalThis.HeadspaceShopping = { decode, clean, read, storesOf, put, add, thing, without, tidy, low, BUY, TITLE };
+  globalThis.HeadspaceShopping = { decode, clean, read, storesOf, number, put, add, thing, without, tidy, low, BUY, TITLE };
 })();
